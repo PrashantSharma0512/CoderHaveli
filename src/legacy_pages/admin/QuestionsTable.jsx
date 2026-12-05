@@ -16,11 +16,19 @@ const QuestionsTable = ({ questions }) => {
               <th className="px-4 py-2 md:px-6 md:py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
-          <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-            {questions.map(question => (
-              <QuestionRow key={question._id} question={question} />
-            ))}
-          </tbody>
+            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              {questions.length > 0 ? (
+                questions.map(question => (
+                  <QuestionRow key={question._id || question.quesId} question={question} />
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    No questions found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
         </table>
       </div>
     </div>

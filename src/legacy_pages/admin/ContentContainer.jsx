@@ -10,6 +10,7 @@ import ApproachesContent from './ApproachesContent'; // Add this import
 import AnalyticsTraffic from './AnalyticsTraffic';
 import HaveliCoinsContent from './HaveliCoinsContent';
 import PrivacyPolicyContent from './PrivacyPolicyContent';
+import CoursesContent from './CoursesContent';
 
 const ContentContainer = ({
   activeTab,
@@ -42,6 +43,7 @@ const ContentContainer = ({
 
     const components = {
       dashboard: () => <DashboardContent data={dashboardData} />,
+      courses: () => <CoursesContent />,
       questions: () => <QuestionsContent questions={questions} setQuestions={setQuestions} />,
       students: () => <StudentsContent students={students} />,
       submissions: () => <SubmissionsContent submissions={submissions} />,
@@ -50,7 +52,7 @@ const ContentContainer = ({
         submissions={submissions}
         questions={questions}
       />,
-      upload: () => <UploadContent />,
+      upload: () => <CoursesContent initialMode="create" />,
       approaches: () => <ApproachesContent
         questions={questions}
         approaches={approaches}

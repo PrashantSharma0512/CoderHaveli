@@ -1,11 +1,12 @@
 // components/ApproachesContent.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axiosInstance from '../../components/helper/axiosInstance';
 import {
   Plus, Edit, Trash2, Code, Play, Copy, Check,
   ChevronUp, ChevronDown, Eye, EyeOff, Search,
   Video, Clock, HardDrive
 } from 'lucide-react';
+import AdminPagination from './AdminPagination';
 import toast from '@/components/common/CoderHaveliToast';
 
 const languageOptions = [
@@ -21,7 +22,15 @@ const approachTypeOptions = [
   { value: 'Improved', label: 'Improved', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' }
 ];
 
-const ApproachesContent = ({ questions, approaches, setApproaches }) => {
+const ApproachesContent = ({ questions: propQuestions = [], approaches: propApproaches = [], setApproaches: setParentApproaches }) => {
+  const [questions, setQuestions] = useState(propQuestions);
+  const [approaches, setApproaches] = useState(propApproaches);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(12);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [fetching, setFetching] = useState(true);
+
   const [showModal, setShowModal] = useState(false);
   const [editingApproach, setEditingApproach] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -44,13 +53,54 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
     videoUrl: '',
   });
 
-  // Filter approaches based on search and selected question
-  const filteredApproaches = approaches?.filter(approach => {
-    const matchesSearch = approach.approachName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      approach.approachDesc.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesQuestion = !selectedQuestion || approach.quesId === selectedQuestion;
-    return matchesSearch && matchesQuestion;
-  });
+  useEffect(() => {
+    const fetchQuestionOptions = async () => {
+      try {
+        const res = await axiosInstance.get('/api/admin/questions?all=true');
+        if (res.data?.success) {
+          setQuestions(res.data.data || []);
+        }
+      } catch (err) {
+        console.error('Failed to load question options:', err);
+      }
+    };
+    fetchQuestionOptions();
+  }, []);
+
+  const fetchApproaches = useCallback(async () => {
+    try {
+      setFetching(true);
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+      });
+      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+      if (selectedQuestion) params.set('quesId', selectedQuestion);
+
+      const res = await axiosInstance.get(`/api/admin/approaches?${params.toString()}`);
+      if (res.data?.success) {
+        const list = res.data.data || [];
+        setApproaches(list);
+        setParentApproaches?.(list);
+        setTotal(res.data.pagination?.total ?? list.length);
+        setTotalPages(res.data.pagination?.pages ?? 1);
+      }
+    } catch (err) {
+      console.error('Failed to fetch approaches:', err);
+      toast.error('Failed to load approaches');
+    } finally {
+      setFetching(false);
+    }
+  }, [page, limit, searchTerm, selectedQuestion, setParentApproaches]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchApproaches();
+    }, searchTerm ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [fetchApproaches, searchTerm]);
+
+  const filteredApproaches = approaches;
 
   // Reset form when modal closes
   useEffect(() => {
@@ -96,7 +146,7 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
       }
 
       // Make API call to save approach
-      const response = await axiosInstance.post('/admin/save-approach', approachData);
+      const response = await axiosInstance.post('/api/admin/save-approach', approachData);
 
       if (response.data.success) {
         const savedApproach = response.data.data;
@@ -127,7 +177,7 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
   };
 
   const handleEdit = async (approach) => {
-    const response = await axiosInstance.get(`/admin/get-approach?id=${approach._id}`);
+    const response = await axiosInstance.get(`/api/admin/get-approach?id=${approach._id}`);
     console.log(response, "repoe");
 
     setEditingApproach(response.data.data);
@@ -150,7 +200,7 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
         // Make API call to delete approach
         console.log(id, "khsdfkjkjbk");
 
-        const response = await axiosInstance.delete(`/admin/delete-approach`, {
+        const response = await axiosInstance.delete(`/api/admin/delete-approach`, {
           data: { id }
         });
 
@@ -366,14 +416,20 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
               type="text"
               placeholder="Search approaches..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
             />
           </div>
 
           <select
             value={selectedQuestion}
-            onChange={(e) => setSelectedQuestion(e.target.value)}
+            onChange={(e) => {
+              setSelectedQuestion(e.target.value);
+              setPage(1);
+            }}
             className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 appearance-none cursor-pointer"
             style={{
               WebkitAppearance: 'menulist',
@@ -397,7 +453,7 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
 
           <div className="text-sm text-gray-500 dark:text-gray-400 flex items-center">
             <span>
-              Showing {filteredApproaches?.length || 0} of {approaches?.length || 0} approaches
+              Showing {filteredApproaches?.length || 0} of {total} approaches
             </span>
           </div>
         </div>
@@ -405,12 +461,16 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
 
       {/* Approaches List */}
       <div className="space-y-4">
-        {filteredApproaches?.length > 0 ? (
+        {fetching ? (
+          <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">
+            Loading approaches...
+          </div>
+        ) : filteredApproaches?.length > 0 ? (
           filteredApproaches.map((approach, index) => (
             <ApproachCard
               key={approach._id}
               approach={approach}
-              index={approaches.findIndex(a => a._id === approach._id)}
+              index={index}
             />
           ))
         ) : (
@@ -429,6 +489,20 @@ const ApproachesContent = ({ questions, approaches, setApproaches }) => {
           </div>
         )}
       </div>
+
+      <AdminPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        limitOptions={[6, 12, 24, 50]}
+        itemLabel="approaches"
+      />
 
       {/* Modal for Add/Edit Approach */}
       {showModal && (

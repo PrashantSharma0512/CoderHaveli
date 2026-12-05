@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useSelector } from 'react-redux';
+import Sidebar from '../legacy_pages/admin/Sidebar';
+import MobileHeader from '../legacy_pages/admin/MobileHeader';
+import DashboardFooter from '../legacy_pages/admin/DashboardFooter';
 import {
     ShieldCheckIcon,
     LockClosedIcon,
@@ -10,7 +13,7 @@ import {
     ArrowRightOnRectangleIcon
 } from '@heroicons/react/24/outline';
 
-function AdminLayout({ children }) {
+function AdminLayout({ children, showShell = true }) {
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -21,7 +24,8 @@ function AdminLayout({ children }) {
         role,
         user // Now we can access user details directly
     } = useSelector(state => state.login);
-    const [mounted, setMounted] = React.useState(false);
+    const [mounted, setMounted] = useState(false);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     useEffect(() => {
         setMounted(true);
@@ -168,9 +172,33 @@ function AdminLayout({ children }) {
         );
     }
 
-    // Authorized admin - wrap children with admin layout
+    // Authorized admin - wrap children with unified admin shell when showShell is true
+    if (!showShell) {
+        return <div>{children}</div>;
+    }
+
+    const activeTab = location.pathname.startsWith('/admin/contests') ? 'contests' : 'dashboard';
+
     return (
-        <div>{children}</div>
+        <div className="min-h-screen bg-slate-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col">
+            <MobileHeader
+                user={user}
+                mobileMenuOpen={mobileMenuOpen}
+                setMobileMenuOpen={setMobileMenuOpen}
+            />
+            <div className="flex flex-col md:flex-row flex-1">
+                <Sidebar
+                    activeTab={activeTab}
+                    mobileMenuOpen={mobileMenuOpen}
+                    user={user}
+                    onCloseMobile={() => setMobileMenuOpen(false)}
+                />
+                <div className="flex-1 min-w-0 p-4 md:p-8 overflow-auto">
+                    {children}
+                </div>
+            </div>
+            <DashboardFooter />
+        </div>
     );
 }
 

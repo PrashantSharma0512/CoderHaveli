@@ -17,7 +17,7 @@ const PrivacyPolicyContent = () => {
   const fetchPolicy = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get('/admin/privacy-policy');
+      const res = await axiosInstance.get('/api/admin/privacy-policy');
       if (res.data?.success && res.data?.data) {
         const { policy, acceptedCount: acc, totalUsers: tot } = res.data.data;
         if (policy) {
@@ -48,7 +48,7 @@ const PrivacyPolicyContent = () => {
     }
     try {
       setSaving(true);
-      const res = await axiosInstance.put('/admin/privacy-policy', { title, content });
+      const res = await axiosInstance.put('/api/admin/privacy-policy', { title, content });
       if (res.data?.success) {
         toast.success(res.data.message || 'Privacy Policy published!');
         fetchPolicy();

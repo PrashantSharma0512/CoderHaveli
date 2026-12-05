@@ -1,6 +1,6 @@
 // components/Sidebar.js (with Lucide icons)
 import React from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import {
   LayoutDashboard,
   FileQuestion,
@@ -15,17 +15,32 @@ import {
   TrendingUp,
   Trophy,
   Coins,
-  ShieldCheck
+  ShieldCheck,
+  BookOpen
 } from 'lucide-react';
 
-const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user }) => {
+const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user, onCloseMobile }) => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const isContestRoute = location.pathname.startsWith('/admin/contests');
+    const contestSubItems = [
+      { label: 'All Contests', path: '/admin/contests' },
+      { label: 'Create Contest', path: '/admin/contests/create' },
+      { label: 'Contest Passes', path: '/admin/contests/passes' },
+      { label: 'Weekly Scheduler', path: '/admin/contests/scheduler' },
+    ];
     const menuItems = [
       {
         id: 'dashboard',
         label: 'Dashboard',
         icon: <LayoutDashboard className="w-5 h-5" />,
         color: 'text-blue-400'
+      },
+      {
+        id: 'courses',
+        label: 'Courses & Content',
+        icon: <BookOpen className="w-5 h-5" />,
+        color: 'text-amber-500'
       },
       {
         id: 'coins',
@@ -120,13 +135,15 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user }) => {
               Navigation
             </h3>
             <div className="space-y-1">
-              {menuItems.map(item => (
+              {menuItems.map(item => {
+                const isActive = item.id === 'contests' ? isContestRoute || activeTab === 'contests' : (!isContestRoute && activeTab === item.id);
+                return (
+                <div key={item.id}>
                 <button
-                  key={item.id}
                   className={`
                   w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left
                   transition-all duration-200 group cursor-pointer
-                  ${activeTab === item.id
+                  ${isActive
                       ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-l-4 border-amber-500 shadow-xs font-semibold'
                       : 'hover:bg-amber-50/50 dark:hover:bg-gray-900 text-gray-600 dark:text-gray-400 hover:text-amber-600 dark:hover:text-amber-300 border-l-4 border-transparent font-medium'
                     }
@@ -135,24 +152,55 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user }) => {
                     if (item.link) {
                       navigate(item.link);
                     } else {
-                      setActiveTab(item.id);
+                      if (typeof setActiveTab === 'function' && !isContestRoute) {
+                        setActiveTab(item.id);
+                      }
+                      navigate(`/admin?tab=${item.id}`);
+                    }
+                    if (typeof onCloseMobile === 'function') {
+                      onCloseMobile();
                     }
                   }}
                 >
                   <div className="flex items-center">
-                    <span className={`mr-3 ${activeTab === item.id ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 group-hover:text-amber-500'}`}>
+                    <span className={`mr-3 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 group-hover:text-amber-500'}`}>
                       {item.icon}
                     </span>
                     <span className="text-sm">
                       {item.label}
                     </span>
                   </div>
-                  <ChevronRight className={`w-4 h-4 transition-transform ${activeTab === item.id
+                  <ChevronRight className={`w-4 h-4 transition-transform ${isActive
                       ? 'text-amber-600 dark:text-amber-400 rotate-90'
                       : 'text-gray-400 group-hover:text-amber-500'
                     }`} />
                 </button>
-              ))}
+                {item.id === 'contests' && isContestRoute && (
+                  <div className="ml-7 mt-1 space-y-1 border-l border-amber-500/30 pl-3">
+                    {contestSubItems.map((sub) => {
+                      const subActive = location.pathname === sub.path;
+                      return (
+                        <button
+                          key={sub.path}
+                          onClick={() => {
+                            navigate(sub.path);
+                            if (typeof onCloseMobile === 'function') onCloseMobile();
+                          }}
+                          className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            subActive
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold'
+                              : 'text-gray-500 dark:text-gray-400 hover:text-amber-600 dark:hover:text-amber-300'
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                </div>
+                );
+              })}
             </div>
           </div>
 

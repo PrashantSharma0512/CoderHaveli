@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from '@/components/common/CoderHaveliToast';
 import axiosInstance from '../../../components/helper/axiosInstance';
+import AdminPagination from '../AdminPagination';
 
 export default function AdminContestParticipants() {
   const { contestId } = useParams();
@@ -23,6 +24,7 @@ export default function AdminContestParticipants() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(15);
   const [totalPages, setTotalPages] = useState(1);
 
   // Disqualification Modal State
@@ -34,7 +36,7 @@ export default function AdminContestParticipants() {
     try {
       setLoading(true);
       const res = await axiosInstance.get(
-        `/api/admin/contests/${contestId}/participants?search=${search}&status=${status}&page=${page}&limit=15`
+        `/api/admin/contests/${contestId}/participants?search=${encodeURIComponent(search)}&status=${status}&page=${page}&limit=${limit}`
       );
       if (res.data.success) {
         setParticipants(res.data.participants);
@@ -50,7 +52,7 @@ export default function AdminContestParticipants() {
 
   useEffect(() => {
     fetchParticipants();
-  }, [contestId, search, status, page]);
+  }, [contestId, search, status, page, limit]);
 
   const handleDisqualify = async () => {
     if (!disqualifyReason.trim()) {
@@ -210,6 +212,19 @@ export default function AdminContestParticipants() {
           </table>
         </div>
       </div>
+
+      <AdminPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        itemLabel="participants"
+      />
 
       {/* Disqualify Modal */}
       {disqualifyModal.open && (

@@ -2,22 +2,23 @@
 import React from 'react';
 import AnalyticsCard from './AnalyticsCard';
 
-const AnalyticsContent = ({ dashboardData, submissions, questions }) => {
-  const languageStats = submissions.reduce((acc, sub) => {
+const AnalyticsContent = ({ dashboardData, submissions = [], questions = [] }) => {
+  const languageStats = dashboardData?.languageStats || submissions.reduce((acc, sub) => {
     const lang = sub.codelanguage || 'unknown';
     acc[lang] = (acc[lang] || 0) + 1;
     return acc;
   }, {});
-  console.log(questions,"kfdkgnldfknglkd");
-  
-  const difficultyStats = questions.reduce((acc, q) => {
+
+  const difficultyStats = dashboardData?.difficultyStats || questions.reduce((acc, q) => {
     acc[q.difficulty] = (acc[q.difficulty] || 0) + 1;
     return acc;
   }, {});
 
+  const totalSubs = dashboardData?.totalSubmissions ?? submissions.length;
+  const acceptedSubs = dashboardData?.acceptedSubmissions ?? submissions.filter(s => s.status === 'Accepted').length;
   const submissionStatus = {
-    accepted: submissions.filter(s => s.status === 'Accepted').length,
-    rejected: submissions.filter(s => s.status !== 'Accepted').length
+    accepted: acceptedSubs,
+    rejected: Math.max(0, totalSubs - acceptedSubs)
   };
 
   return (

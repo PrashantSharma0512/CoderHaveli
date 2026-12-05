@@ -8,6 +8,7 @@ import {
   FaSpinner, FaArrowRight, FaPenAlt,
   FaKey, FaCheckCircle, FaClock
 } from 'react-icons/fa';
+import OAuthButtons from './OAuthButtons';
 
 const Register = () => {
   const [form, setForm] = useState({
@@ -221,6 +222,8 @@ const Register = () => {
                   </>
                 )}
               </button>
+
+              <OAuthButtons labelPrefix="Sign up with" />
             </form>
           ) : (
             <form onSubmit={verifyOtp} className="p-8 space-y-5">

@@ -14,7 +14,7 @@ const AdminDashboard = dynamic(() => import('@/legacy_pages/AdminDashboard'), {
 
 export default function AdminDashboardClient() {
   return (
-    <AdminLayout>
+    <AdminLayout showShell={false}>
       <AdminDashboard />
     </AdminLayout>
   );

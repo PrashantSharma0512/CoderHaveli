@@ -34,6 +34,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="icon" type="image/png" href="/favicon-light.png" media="(prefers-color-scheme: light)" />
+        <link rel="icon" type="image/png" href="/favicon-dark.png" media="(prefers-color-scheme: dark)" />
+        <link rel="icon" type="image/png" href="/favicon-light.png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="search" type="application/opensearchdescription+xml" title="CoderHaveli" href="/opensearch.xml" />
         {/* Anti-FOUC theme initializer to set dark class before render */}
         <script

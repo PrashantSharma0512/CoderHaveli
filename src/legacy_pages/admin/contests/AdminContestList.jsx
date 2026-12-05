@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import toast from '@/components/common/CoderHaveliToast';
 import axiosInstance from '../../../components/helper/axiosInstance';
+import AdminPagination from '../AdminPagination';
 
 export default function AdminContestList() {
   const navigate = useNavigate();
@@ -39,6 +40,8 @@ export default function AdminContestList() {
   const [status, setStatus] = useState('all');
   const [contestType, setContestType] = useState('all');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
   // Modal for cancellation
@@ -56,7 +59,7 @@ export default function AdminContestList() {
       setLoading(true);
       const [overviewRes, listRes] = await Promise.all([
         axiosInstance.get('/api/admin/contests/overview'),
-        axiosInstance.get(`/api/admin/contests?search=${search}&status=${status}&contestType=${contestType}&page=${page}&limit=10`)
+        axiosInstance.get(`/api/admin/contests?search=${encodeURIComponent(search)}&status=${status}&contestType=${contestType}&page=${page}&limit=${limit}`)
       ]);
 
       if (overviewRes.data.success) {
@@ -64,7 +67,8 @@ export default function AdminContestList() {
       }
       if (listRes.data.success) {
         setContests(listRes.data.contests);
-        setTotalPages(listRes.data.pagination.pages || 1);
+        setTotal(listRes.data.pagination?.total ?? listRes.data.contests?.length ?? 0);
+        setTotalPages(listRes.data.pagination?.pages || 1);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to fetch admin contest data');
@@ -75,7 +79,7 @@ export default function AdminContestList() {
 
   useEffect(() => {
     fetchData();
-  }, [search, status, contestType, page]);
+  }, [search, status, contestType, page, limit]);
 
   // Lifecycle action triggers
   const handlePublish = async (contestId) => {
@@ -513,27 +517,18 @@ export default function AdminContestList() {
       </div>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-center items-center gap-2 pt-4">
-          <button
-            disabled={page <= 1}
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-            className="px-4 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-700 dark:text-gray-200 disabled:opacity-40 shadow-xs cursor-pointer"
-          >
-            Previous
-          </button>
-          <span className="text-xs text-gray-500 dark:text-gray-400 px-3">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            disabled={page >= totalPages}
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            className="px-4 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-700 dark:text-gray-200 disabled:opacity-40 shadow-xs cursor-pointer"
-          >
-            Next
-          </button>
-        </div>
-      )}
+      <AdminPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        itemLabel="contests"
+      />
 
       {/* Cancel Contest Modal */}
       {cancelModal.open && (

@@ -62,13 +62,15 @@ export default function CourseCard({ imageUrl, title, price, category, duration,
     <div className="w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-xs hover:shadow-md dark:shadow-none hover:border-amber-400 dark:hover:border-amber-500/50 overflow-hidden">
       <Link to={`/tutorial-page?id=${_id}&type=course`}>
         {/* Product Image */}
-        <div className="relative bg-gray-50 dark:bg-gray-950">
-          <img
-            className="w-full h-24 sm:h-32 md:h-40 lg:h-48 object-contain p-2 sm:p-4 md:p-6"
-            src={imageUrl}
-            alt={title}
-            loading="lazy"
-          />
+        <div className="relative bg-gray-50 dark:bg-gray-950 h-24 sm:h-32 md:h-40 lg:h-48">
+          {imageUrl && (
+            <img
+              className="w-full h-full object-contain p-2 sm:p-4 md:p-6"
+              src={imageUrl}
+              alt={title}
+              loading="lazy"
+            />
+          )}
           {/* Category Badge */}
           {category && (
             <span className="absolute top-1 sm:top-2 md:top-3 left-1 sm:left-2 md:left-3 bg-amber-500 dark:bg-amber-500 text-white text-xs font-semibold px-1.5 sm:px-2 md:px-2.5 py-0.5 sm:py-1 rounded-full max-w-[45%] truncate">

@@ -29,8 +29,10 @@ import {
   FiSquare,
   FiExternalLink,
   FiShare2,
-  FiAward
+  FiAward,
+  FiHelpCircle
 } from 'react-icons/fi';
+import TopicQuiz from '../components/courses/TopicQuiz';
 import toast from '@/components/common/CoderHaveliToast';
 import axiosInstance from '../components/helper/axiosInstance';
 import {
@@ -854,6 +856,7 @@ const VideoPlayer = () => {
             <div className="flex border-b border-gray-200 dark:border-gray-800 space-x-6 pb-3 mb-6">
               {[
                 { id: 'notes', label: 'Lecture Notes & Details', icon: FiBookOpen },
+                { id: 'quiz', label: 'Topic Quiz', icon: FiHelpCircle },
                 { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: FiInfo },
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -894,6 +897,20 @@ const VideoPlayer = () => {
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Tab: Quiz */}
+            {activeTab === 'quiz' && (
+              activeLesson?.quiz && activeLesson.quiz.length > 0 ? (
+                <TopicQuiz
+                  questions={activeLesson.quiz}
+                  topicTitle={activeLesson?.title || `Lesson ${currentLessonIndex + 1}`}
+                />
+              ) : (
+                <div className="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
+                  No quiz questions available for this lesson yet.
+                </div>
+              )
             )}
 
             {/* Tab: Shortcuts */}

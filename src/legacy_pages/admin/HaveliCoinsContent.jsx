@@ -12,6 +12,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import HaveliCoinIcon from '../../components/common/HaveliCoinIcon';
+import AdminPagination from './AdminPagination';
 import axiosInstance from '../../components/helper/axiosInstance';
 import toast from '@/components/common/CoderHaveliToast';
 
@@ -19,6 +20,10 @@ const HaveliCoinsContent = () => {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersLimit, setUsersLimit] = useState(15);
+  const [txPage, setTxPage] = useState(1);
+  const [txLimit, setTxLimit] = useState(15);
   const [savingConfig, setSavingConfig] = useState(false);
 
   // Config form state
@@ -40,10 +45,17 @@ const HaveliCoinsContent = () => {
   const [adjustReason, setAdjustReason] = useState('');
   const [adjusting, setAdjusting] = useState(false);
 
-  const fetchOverview = useCallback(async (searchQuery = '') => {
+  const fetchOverview = useCallback(async (searchQuery = search) => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get(`/admin/coins/overview${searchQuery ? `?search=${encodeURIComponent(searchQuery)}` : ''}`);
+      const params = new URLSearchParams({
+        usersPage: String(usersPage),
+        usersLimit: String(usersLimit),
+        txPage: String(txPage),
+        txLimit: String(txLimit),
+      });
+      if (searchQuery?.trim()) params.set('search', searchQuery.trim());
+      const res = await axiosInstance.get(`/api/admin/coins/overview?${params.toString()}`);
       if (res.data?.success && res.data?.data) {
         const data = res.data.data;
         setOverview(data);
@@ -66,14 +78,15 @@ const HaveliCoinsContent = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [usersPage, usersLimit, txPage, txLimit]);
 
   useEffect(() => {
-    fetchOverview();
+    fetchOverview(search);
   }, [fetchOverview]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    setUsersPage(1);
     fetchOverview(search);
   };
 
@@ -81,7 +94,7 @@ const HaveliCoinsContent = () => {
     e.preventDefault();
     try {
       setSavingConfig(true);
-      const res = await axiosInstance.put('/admin/coins/config', configForm);
+      const res = await axiosInstance.put('/api/admin/coins/config', configForm);
       if (res.data?.success) {
         toast.success('Haveli Coin settings saved!');
         fetchOverview(search);
@@ -103,7 +116,7 @@ const HaveliCoinsContent = () => {
     }
     try {
       setAdjusting(true);
-      const res = await axiosInstance.post('/admin/coins/adjust', {
+      const res = await axiosInstance.post('/api/admin/coins/adjust', {
         userId: selectedUser._id,
         amount: amt,
         action: adjustAction,
@@ -424,6 +437,19 @@ const HaveliCoinsContent = () => {
             </tbody>
           </table>
         </div>
+        <AdminPagination
+          className="mt-4"
+          page={overview?.usersPagination?.page || usersPage}
+          totalPages={overview?.usersPagination?.pages || 1}
+          totalItems={overview?.usersPagination?.total ?? users.length}
+          limit={usersLimit}
+          onPageChange={setUsersPage}
+          onLimitChange={(newLimit) => {
+            setUsersLimit(newLimit);
+            setUsersPage(1);
+          }}
+          itemLabel="users"
+        />
       </div>
 
       {/* Recent Coin Transactions */}
@@ -482,6 +508,19 @@ const HaveliCoinsContent = () => {
             </tbody>
           </table>
         </div>
+        <AdminPagination
+          className="mt-4"
+          page={overview?.txPagination?.page || txPage}
+          totalPages={overview?.txPagination?.pages || 1}
+          totalItems={overview?.txPagination?.total ?? transactions.length}
+          limit={txLimit}
+          onPageChange={setTxPage}
+          onLimitChange={(newLimit) => {
+            setTxLimit(newLimit);
+            setTxPage(1);
+          }}
+          itemLabel="transactions"
+        />
       </div>
 
       {/* Credit / Debit Modal */}

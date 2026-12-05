@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import toast from '@/components/common/CoderHaveliToast';
 import axiosInstance from '../../../components/helper/axiosInstance';
+import AdminPagination from '../AdminPagination';
 
 export default function AdminContestLeaderboard() {
   const { contestId } = useParams();
@@ -20,13 +21,27 @@ export default function AdminContestLeaderboard() {
   const [contestTitle, setContestTitle] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   const fetchLeaderboard = async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get(`/api/contests/${contestId}/leaderboard`);
+      const res = await axiosInstance.get(`/api/contests/${contestId}/leaderboard?page=${page}&limit=${limit}`);
       if (res.data.success) {
-        setLeaderboard(res.data.leaderboard || []);
+        const list = res.data.leaderboard || [];
+        if (res.data.pagination) {
+          setLeaderboard(list);
+          setTotal(res.data.pagination.total ?? list.length);
+          setTotalPages(res.data.pagination.pages || 1);
+        } else {
+          setTotal(list.length);
+          setTotalPages(Math.max(1, Math.ceil(list.length / limit)));
+          const start = (page - 1) * limit;
+          setLeaderboard(list.slice(start, start + limit));
+        }
         setContestTitle(res.data.contestTitle || 'Leaderboard');
       }
     } catch (err) {
@@ -38,7 +53,7 @@ export default function AdminContestLeaderboard() {
 
   useEffect(() => {
     fetchLeaderboard();
-  }, [contestId]);
+  }, [contestId, page, limit]);
 
   const handlePublishResults = async () => {
     if (!window.confirm('Finalize and officially publish final results for this contest?')) return;
@@ -178,6 +193,19 @@ export default function AdminContestLeaderboard() {
           </table>
         </div>
       </div>
+
+      <AdminPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        itemLabel="entries"
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import toast from '@/components/common/CoderHaveliToast';
 import axiosInstance from '../../../components/helper/axiosInstance';
+import AdminPagination from '../AdminPagination';
 
 export default function AdminContestSubmissions() {
   const { contestId } = useParams();
@@ -22,6 +23,8 @@ export default function AdminContestSubmissions() {
   const [loading, setLoading] = useState(true);
   const [verdictFilter, setVerdictFilter] = useState('all');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
   // Source code inspection modal
@@ -31,11 +34,12 @@ export default function AdminContestSubmissions() {
     try {
       setLoading(true);
       const res = await axiosInstance.get(
-        `/api/admin/contests/${contestId}/submissions?verdict=${verdictFilter}&page=${page}&limit=20`
+        `/api/admin/contests/${contestId}/submissions?verdict=${verdictFilter}&page=${page}&limit=${limit}`
       );
       if (res.data.success) {
         setSubmissions(res.data.submissions);
-        setTotalPages(res.data.pagination.pages || 1);
+        setTotal(res.data.pagination?.total ?? res.data.submissions?.length ?? 0);
+        setTotalPages(res.data.pagination?.pages || 1);
       }
     } catch (err) {
       toast.error('Failed to load submissions');
@@ -46,7 +50,7 @@ export default function AdminContestSubmissions() {
 
   useEffect(() => {
     fetchSubmissions();
-  }, [contestId, verdictFilter, page]);
+  }, [contestId, verdictFilter, page, limit]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 p-6 space-y-6">
@@ -164,6 +168,19 @@ export default function AdminContestSubmissions() {
           </table>
         </div>
       </div>
+
+      <AdminPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
+        itemLabel="submissions"
+      />
 
       {/* Code Inspector Modal */}
       {viewCodeModal.open && viewCodeModal.submission && (

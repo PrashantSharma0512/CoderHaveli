@@ -43,8 +43,12 @@ const TutorialPage = () => {
     const matchesSearch = tutorial.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       tutorial.description.toLowerCase().includes(searchTerm.toLowerCase());
 
+    const categoryKey =
+      typeof tutorial.category === 'string'
+        ? tutorial.category
+        : tutorial.category?.id || tutorial.category?._id || tutorial.category?.name;
     const matchesCategory = selectedCategories.length === 0 ||
-      (tutorial.category && selectedCategories.includes(tutorial.category.id));
+      (categoryKey && selectedCategories.includes(categoryKey));
 
     return matchesSearch && matchesCategory;
   });
@@ -53,8 +57,12 @@ const TutorialPage = () => {
     const matchesSearch = course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       course.description?.toLowerCase().includes(searchTerm.toLowerCase());
 
+    const categoryKey =
+      typeof course.category === 'string'
+        ? course.category
+        : course.category?.id || course.category?._id || course.category?.name;
     const matchesCategory = selectedCategories.length === 0 ||
-      (course.category && selectedCategories.includes(course.category.id));
+      (categoryKey && selectedCategories.includes(categoryKey));
 
     return matchesSearch && matchesCategory;
   });

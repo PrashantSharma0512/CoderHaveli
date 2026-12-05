@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import toast from '@/components/common/CoderHaveliToast';
 import axiosInstance from '../../../components/helper/axiosInstance';
+import AdminPagination from '../AdminPagination';
 
 export default function AdminContestPasses() {
   const [plans, setPlans] = useState([]);
@@ -31,6 +32,8 @@ export default function AdminContestPasses() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(12);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
   // Manual Grant Modal
@@ -58,13 +61,14 @@ export default function AdminContestPasses() {
       const [plansRes, summaryRes, purchasesRes] = await Promise.all([
         axiosInstance.get('/api/admin/contests/passes/plans'),
         axiosInstance.get('/api/admin/contests/passes/summary'),
-        axiosInstance.get(`/api/admin/contests/passes/purchases?search=${search}&status=${statusFilter}&page=${page}&limit=12`)
+        axiosInstance.get(`/api/admin/contests/passes/purchases?search=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&limit=${limit}`)
       ]);
 
       if (plansRes.data?.success) setPlans(plansRes.data.plans || []);
       if (summaryRes.data?.success) setSummary(summaryRes.data.summary);
       if (purchasesRes.data?.success) {
         setPurchases(purchasesRes.data.purchases || []);
+        setTotal(purchasesRes.data.pagination?.total ?? purchasesRes.data.purchases?.length ?? 0);
         setTotalPages(purchasesRes.data.pagination?.pages || 1);
       }
     } catch (err) {
@@ -77,7 +81,7 @@ export default function AdminContestPasses() {
 
   useEffect(() => {
     fetchData();
-  }, [search, statusFilter, page]);
+  }, [search, statusFilter, page, limit]);
 
   // Search users for manual grant
   useEffect(() => {
@@ -415,6 +419,19 @@ export default function AdminContestPasses() {
             </table>
           </div>
         )}
+        <AdminPagination
+          className="mt-4"
+          page={page}
+          totalPages={totalPages}
+          totalItems={total}
+          limit={limit}
+          onPageChange={setPage}
+          onLimitChange={(newLimit) => {
+            setLimit(newLimit);
+            setPage(1);
+          }}
+          itemLabel="purchases"
+        />
       </div>
 
       {/* Manual Grant Pass Modal */}

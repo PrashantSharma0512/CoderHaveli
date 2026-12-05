@@ -27,6 +27,7 @@ import axiosInstance from '../components/helper/axiosInstance';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from '@/components/common/CoderHaveliToast';
 import { setPlaybackSession } from '../store/slice/videoSlice';
+import TextCourseReader from '../components/courses/TextCourseReader';
 
 const CourseDetail = () => {
   const location = useLocation();
@@ -45,6 +46,7 @@ const CourseDetail = () => {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isCheckingEnrollment, setIsCheckingEnrollment] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [readingTopicIndex, setReadingTopicIndex] = useState(null);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -126,7 +128,10 @@ const CourseDetail = () => {
   }, [lessons]);
 
   const formattedTotalDuration = useMemo(() => {
-    if (course?.duration) return `${course.duration} hours`;
+    if (course?.duration) {
+      const d = String(course.duration).trim();
+      return /hour|min|hr/i.test(d) ? d : `${d} hours`;
+    }
     const hours = Math.floor(totalDurationMinutes / 60);
     const mins = totalDurationMinutes % 60;
     if (hours > 0) {
@@ -134,6 +139,16 @@ const CourseDetail = () => {
     }
     return `${mins} mins`;
   }, [course, totalDurationMinutes]);
+
+  const totalQuizzes = useMemo(
+    () => lessons.reduce((sum, l) => sum + (Array.isArray(l.quiz) ? l.quiz.length : 0), 0),
+    [lessons]
+  );
+
+  const totalDiagrams = useMemo(
+    () => lessons.reduce((sum, l) => sum + (Array.isArray(l.diagrams) ? l.diagrams.length : 0), 0),
+    [lessons]
+  );
 
   const isFreeCourse = useMemo(() => {
     return urlType === 'tutorial' || course?.type === 'tutorial' || !course?.price || course?.price === 0;
@@ -187,6 +202,14 @@ const CourseDetail = () => {
     const isUnlocked = checkIsUnlocked(lesson, lessonIndex);
     if (!isUnlocked) {
       toast.error('Enroll in this course to access this lecture.');
+      return;
+    }
+
+    if (course?.isTextBased || course?.courseFormat === 'text') {
+      setReadingTopicIndex(lessonIndex);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       return;
     }
 
@@ -336,6 +359,17 @@ const CourseDetail = () => {
 
   const completedCount = lessons.filter((_, idx) => completedLessons.includes(idx)).length;
   const progressPercent = lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0;
+  const isTextCourse = Boolean(course?.isTextBased || course?.courseFormat === 'text');
+
+  if (isTextCourse && readingTopicIndex !== null) {
+    return (
+      <TextCourseReader
+        course={course}
+        initialTopicIndex={readingTopicIndex}
+        onBackToOverview={() => setReadingTopicIndex(null)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100">
@@ -348,12 +382,15 @@ const CourseDetail = () => {
             <span>/</span>
             <Link to="/tutorial" className="hover:text-amber-600 dark:hover:text-amber-400 transition">Courses & Tutorials</Link>
             <span>/</span>
-            {course.category?.name && (
-              <>
-                <span className="text-amber-700 dark:text-amber-300 font-semibold">{course.category.name}</span>
-                <span>/</span>
-              </>
-            )}
+            {(() => {
+              const catName = typeof course.category === 'string' ? course.category : course.category?.name;
+              return catName ? (
+                <>
+                  <span className="text-amber-700 dark:text-amber-300 font-semibold">{catName}</span>
+                  <span>/</span>
+                </>
+              ) : null;
+            })()}
             <span className="text-gray-900 dark:text-white truncate max-w-xs">{course.title}</span>
           </nav>
 
@@ -362,10 +399,16 @@ const CourseDetail = () => {
             <div className="lg:col-span-8">
               <div className="flex flex-wrap items-center gap-2 mb-4">
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30">
-                  {course.category?.name || 'Development'}
+                  {(typeof course.category === 'string' ? course.category : course.category?.name) || 'Development'}
                 </span>
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
-                  {urlType === 'tutorial' ? 'Interactive Tutorial' : 'Comprehensive Course'}
+                  {isTextCourse
+                    ? isFreeCourse
+                      ? 'Free Interactive Course • Diagrams & Quiz'
+                      : 'Interactive Course • Diagrams & Quiz'
+                    : urlType === 'tutorial'
+                    ? 'Interactive Tutorial'
+                    : 'Comprehensive Course'}
                 </span>
                 {isEnrolled && (
                   <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 border border-green-300 dark:bg-green-500/20 dark:text-green-300 dark:border-green-500/30">
@@ -414,9 +457,27 @@ const CourseDetail = () => {
                 </div>
 
                 <div className="flex items-center text-gray-700 dark:text-gray-300">
-                  <FiFilm className="mr-1.5 text-amber-600 dark:text-amber-400" />
-                  <span>{lessons.length} Lectures</span>
+                  {isTextCourse ? (
+                    <FiBookOpen className="mr-1.5 text-amber-600 dark:text-indigo-400" />
+                  ) : (
+                    <FiFilm className="mr-1.5 text-amber-600 dark:text-amber-400" />
+                  )}
+                  <span>{lessons.length} {isTextCourse ? 'Topics' : 'Lectures'}</span>
                 </div>
+
+                {totalQuizzes > 0 && (
+                  <div className="flex items-center text-gray-700 dark:text-gray-300">
+                    <FiCheckCircle className="mr-1.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{totalQuizzes} Quiz Questions</span>
+                  </div>
+                )}
+
+                {totalDiagrams > 0 && (
+                  <div className="flex items-center text-gray-700 dark:text-gray-300">
+                    <FiLayers className="mr-1.5 text-amber-600 dark:text-indigo-400" />
+                    <span>{totalDiagrams} Diagrams</span>
+                  </div>
+                )}
               </div>
 
               {/* Enrolled progress tracker */}
@@ -435,12 +496,12 @@ const CourseDetail = () => {
                     />
                   </div>
                   <div className="flex justify-between items-center text-xs text-gray-600 dark:text-gray-400 mt-2">
-                    <span>{completedCount} of {lessons.length} lectures finished</span>
+                    <span>{completedCount} of {lessons.length} {isTextCourse ? 'topics' : 'lectures'} finished</span>
                     <button
                       onClick={handleStartCourse}
-                      className="text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 font-bold underline underline-offset-2 flex items-center"
+                      className="text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 font-bold underline underline-offset-2 flex items-center cursor-pointer"
                     >
-                      Continue Learning <FiArrowRight className="ml-1" />
+                      {isTextCourse ? 'Continue Reading' : 'Continue Learning'} <FiArrowRight className="ml-1" />
                     </button>
                   </div>
                 </div>
@@ -458,16 +519,28 @@ const CourseDetail = () => {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-center justify-center">
-                    {hasDemoVideo ? (
+                    {hasDemoVideo && !isTextCourse ? (
                       <button
                         onClick={() => setShowDemoVideo(true)}
-                        className="flex flex-col items-center justify-center group/btn focus:outline-none"
+                        className="flex flex-col items-center justify-center group/btn focus:outline-none cursor-pointer"
                       >
                         <div className="w-16 h-16 rounded-full bg-amber-500 hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-600 text-white flex items-center justify-center shadow-lg group-hover/btn:scale-110 transition duration-300">
                           <FiPlay className="text-2xl ml-1 fill-current" />
                         </div>
                         <span className="mt-2 text-xs font-bold text-white tracking-wide uppercase drop-shadow">
                           Watch Free Preview
+                        </span>
+                      </button>
+                    ) : isTextCourse ? (
+                      <button
+                        onClick={handleStartCourse}
+                        className="flex flex-col items-center justify-center group/btn focus:outline-none cursor-pointer"
+                      >
+                        <div className="w-14 h-14 rounded-full bg-amber-500/90 hover:bg-amber-500 dark:bg-indigo-600/90 dark:hover:bg-indigo-500 text-white flex items-center justify-center shadow-lg group-hover/btn:scale-110 transition duration-300">
+                          <FiBookOpen className="text-2xl" />
+                        </div>
+                        <span className="mt-2 text-xs font-bold text-white tracking-wide uppercase drop-shadow">
+                          {lessons.length} Interactive Topics
                         </span>
                       </button>
                     ) : (
@@ -548,7 +621,15 @@ const CourseDetail = () => {
                           className="w-full py-3.5 px-6 rounded-xl font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 dark:from-amber-500 dark:to-amber-600 dark:hover:from-amber-600 dark:hover:to-amber-700 shadow-lg shadow-amber-500/25 dark:shadow-amber-500/30 transition flex items-center justify-center space-x-2 cursor-pointer"
                         >
                           <FiPlay className="fill-current text-sm" />
-                          <span>{progressPercent > 0 ? 'Resume Learning' : 'Start Course Now'}</span>
+                          <span>
+                            {isTextCourse
+                              ? progressPercent > 0
+                                ? 'Resume Reading'
+                                : 'Start Reading Now'
+                              : progressPercent > 0
+                              ? 'Resume Learning'
+                              : 'Start Course Now'}
+                          </span>
                         </button>
                         <button
                           onClick={() => handleCancelSubscription(course._id)}
@@ -855,17 +936,36 @@ const CourseDetail = () => {
 
                               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                                 <div className="text-xs text-gray-600 dark:text-gray-400 flex items-center">
-                                  <FiFilm className="mr-1.5 text-amber-600 dark:text-amber-400" />
-                                  Format: Video Lecture ({lesson.duration ? `${lesson.duration} min` : '15 min'})
+                                  {isTextCourse ? (
+                                    <>
+                                      <FiBookOpen className="mr-1.5 text-amber-600 dark:text-indigo-400" />
+                                      Format: Interactive Module + Diagrams + Quiz ({lesson.duration ? `${lesson.duration} min` : '15 min'})
+                                    </>
+                                  ) : (
+                                    <>
+                                      <FiFilm className="mr-1.5 text-amber-600 dark:text-amber-400" />
+                                      Format: Video Lecture + End Quiz ({lesson.duration ? `${lesson.duration} min` : '15 min'})
+                                    </>
+                                  )}
                                 </div>
 
                                 {isUnlocked ? (
                                   <button
                                     onClick={() => handleWatchChapter(lesson, index)}
-                                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 dark:from-amber-500 dark:to-amber-600 shadow-sm flex items-center space-x-2 transition cursor-pointer"
+                                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 dark:from-indigo-600 dark:to-indigo-700 dark:hover:from-indigo-500 dark:hover:to-indigo-600 shadow-sm flex items-center space-x-2 transition cursor-pointer"
                                   >
-                                    <FiPlay className="fill-current text-xs" />
-                                    <span>{index === 0 && !isEnrolled && !isFreeCourse ? 'Play Free Preview' : 'Play Lecture'}</span>
+                                    {isTextCourse ? (
+                                      <FiBookOpen className="text-xs" />
+                                    ) : (
+                                      <FiPlay className="fill-current text-xs" />
+                                    )}
+                                    <span>
+                                      {isTextCourse
+                                        ? 'Open Module & Quiz'
+                                        : index === 0 && !isEnrolled && !isFreeCourse
+                                        ? 'Play Free Preview'
+                                        : 'Play Lecture'}
+                                    </span>
                                   </button>
                                 ) : (
                                   <button

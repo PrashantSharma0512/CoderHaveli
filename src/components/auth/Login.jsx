@@ -1,18 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router';
+import { useNavigate, useLocation } from 'react-router';
 import { FaSignInAlt, FaUserPlus, FaLock, FaEnvelope, FaSpinner, FaCrown } from 'react-icons/fa';
 import { checkLogin } from '../../store/slice/authSlice';
+import OAuthButtons from './OAuthButtons';
 
 const Login = () => {
   const [form, setForm] = useState({ email: '', password: '', role: 'student', rememberMe: false });
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
-  const [rememberMe, setRememberMe] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const oauthErr = params.get('oauth_error');
+    if (oauthErr) {
+      setMessage(oauthErr);
+    }
+  }, [location.search]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -142,6 +152,8 @@ const Login = () => {
                 </>
               )}
             </button>
+
+            <OAuthButtons labelPrefix="Continue with" />
           </form>
 
           {/* Footer */}

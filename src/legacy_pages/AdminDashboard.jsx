@@ -2,6 +2,7 @@
 
 // AdminDashboard.js
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router';
 import { useSelector } from 'react-redux';
 import axiosInstance from '../components/helper/axiosInstance';
 import Sidebar from './admin/Sidebar';
@@ -10,8 +11,17 @@ import MobileHeader from './admin/MobileHeader';
 import DashboardFooter from './admin/DashboardFooter';
 
 const AdminDashboard = () => {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const location = useLocation();
+  const initialTab = new URLSearchParams(location.search).get('tab') || 'dashboard';
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [location.search]);
 
   // Data states
   const [dashboardData, setDashboardData] = useState(null);
@@ -24,70 +34,26 @@ const AdminDashboard = () => {
   const [error, setError] = useState(null);
   const { user } = useSelector(state => state.login);
 
-  // Add a separate useEffect to fetch questions on mount
+  // Fetch dashboard overview on mount and when switching to dashboard/analytics
   useEffect(() => {
-    const fetchInitialData = async () => {
+    const fetchDashboard = async () => {
+      if (activeTab !== 'dashboard' && activeTab !== 'analytics' && dashboardData) {
+        return;
+      }
       try {
-        // Fetch questions on initial load
-        const questionsResponse = await axiosInstance.get('/admin/questions');
-        setQuestions(questionsResponse.data.data || []);
-
-        // Fetch dashboard data
-        const dashboardResponse = await axiosInstance.get('/admin/dashboard');
+        setLoading(true);
+        const dashboardResponse = await axiosInstance.get('/api/admin/dashboard');
         setDashboardData(dashboardResponse.data.data);
-
+        setError(null);
       } catch (error) {
-        console.error('Error fetching initial data:', error);
-        setError('Failed to load initial data');
+        console.error('Error fetching dashboard data:', error);
+        setError('Failed to load dashboard data');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchInitialData();
-  }, []);
-  // Fetch data based on active tab
-  useEffect(() => {
-    const fetchData = async () => {
-      const endpoints = {
-        dashboard: '/admin/dashboard',
-        submissions: '/admin/submissions',
-        questions: '/admin/questions',
-        students: '/admin/users',
-        // Approaches list
-        approaches: '/admin/approaches'
-      };
-
-      const stateSetters = {
-        dashboard: setDashboardData,
-        submissions: setSubmissions,
-        questions: setQuestions,
-        students: setStudents,
-        approaches: setApproaches
-      };
-
-      if (endpoints[activeTab]) {
-        try {
-          setLoading(true);
-          const response = await axiosInstance.get(endpoints[activeTab]);
-          const data = response.data.data;
-
-          if (activeTab === 'dashboard') {
-            setDashboardData(data);
-          } else {
-            stateSetters[activeTab](data);
-          }
-          setError(null);
-        } catch (error) {
-          console.error(`Error fetching ${activeTab} data:`, error);
-          setError(`Failed to load ${activeTab} data`);
-        } finally {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchData();
+    fetchDashboard();
   }, [activeTab]);
 
   // Close mobile menu on tab change
@@ -111,6 +77,7 @@ const AdminDashboard = () => {
           setActiveTab={setActiveTab}
           mobileMenuOpen={mobileMenuOpen}
           user={user}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
         <ContentContainer

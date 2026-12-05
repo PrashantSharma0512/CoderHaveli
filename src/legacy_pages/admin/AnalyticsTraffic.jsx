@@ -38,7 +38,7 @@ const AnalyticsTraffic = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await axiosInstance.get('/analytics/get-analytics');
+      const response = await axiosInstance.get('/api/analytics/get-analytics');
       if (response.data.success) {
         setData(response.data.data);
       } else {
