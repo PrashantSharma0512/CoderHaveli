@@ -73,6 +73,21 @@ export default function CoursesContent({ initialMode = 'list' }) {
   const [editorTab, setEditorTab] = useState('details'); // 'details' | 'lessons'
   const [activeLessonIdx, setActiveLessonIdx] = useState(0);
   const [diagramsDraft, setDiagramsDraft] = useState('[]');
+  const [showBankPicker, setShowBankPicker] = useState(false);
+  const [bankQuestions, setBankQuestions] = useState([]);
+  const [bankSearch, setBankSearch] = useState('');
+
+  const openQuestionBankPicker = async () => {
+    try {
+      const res = await axiosInstance.get('/api/admin/question-bank');
+      if (res.data?.success) {
+        setBankQuestions(res.data.data || []);
+      }
+      setShowBankPicker(true);
+    } catch (err) {
+      toast.error('Failed to load Question Bank');
+    }
+  };
 
   const fetchCourses = useCallback(async () => {
     try {
@@ -644,19 +659,94 @@ export default function CoursesContent({ initialMode = 'list' }) {
                     <HelpCircle className="w-4 h-4 text-emerald-500" />
                     End-of-Topic Quiz ({activeLesson.quiz?.length || 0} Questions)
                   </h4>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateLessonField(activeLessonIdx, 'quiz', [
-                        ...(activeLesson.quiz || []),
-                        emptyQuestion((activeLesson.quiz?.length || 0) + 1),
-                      ])
-                    }
-                    className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                  >
-                    + Add Question
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={openQuestionBankPicker}
+                      className="text-xs font-bold text-amber-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      + Link from Question Bank
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateLessonField(activeLessonIdx, 'quiz', [
+                          ...(activeLesson.quiz || []),
+                          emptyQuestion((activeLesson.quiz?.length || 0) + 1),
+                        ])
+                      }
+                      className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      + New Question
+                    </button>
+                  </div>
                 </div>
+
+                {showBankPicker && (
+                  <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-indigo-950/30 border border-amber-200 dark:border-indigo-800 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-amber-900 dark:text-indigo-200">
+                        Pick Reusable Question from Question Bank
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowBankPicker(false)}
+                        className="text-xs font-bold text-gray-500 hover:text-gray-800 dark:hover:text-white cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={bankSearch}
+                      onChange={(e) => setBankSearch(e.target.value)}
+                      placeholder="Search Question Bank by keyword or category..."
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                    />
+                    <div className="max-h-48 overflow-y-auto space-y-1.5">
+                      {bankQuestions
+                        .filter((bq) => {
+                          const q = bankSearch.toLowerCase();
+                          return (
+                            !q ||
+                            bq.question?.toLowerCase().includes(q) ||
+                            bq.category?.toLowerCase().includes(q)
+                          );
+                        })
+                        .slice(0, 30)
+                        .map((bq) => {
+                          const alreadyAdded = (activeLesson.quiz || []).some(
+                            (existing) => String(existing._id || existing) === String(bq._id)
+                          );
+                          return (
+                            <div
+                              key={bq._id}
+                              className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="font-semibold truncate">{bq.question}</div>
+                                <div className="text-[10px] text-gray-500">{bq.category} • {bq.difficulty}</div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={alreadyAdded}
+                                onClick={() => {
+                                  updateLessonField(activeLessonIdx, 'quiz', [
+                                    ...(activeLesson.quiz || []),
+                                    bq,
+                                  ]);
+                                  toast.success('Linked question to lesson');
+                                }}
+                                className="px-2.5 py-1 rounded bg-amber-500 dark:bg-indigo-600 text-white font-bold text-[11px] disabled:opacity-40 cursor-pointer"
+                              >
+                                {alreadyAdded ? 'Added' : 'Add'}
+                              </button>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
 
                 {(activeLesson.quiz || []).map((q, qIdx) => (
                   <div key={q.id || qIdx} className="p-4 rounded-xl bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 space-y-2.5">

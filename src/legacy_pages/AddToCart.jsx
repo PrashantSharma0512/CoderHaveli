@@ -162,9 +162,16 @@ const AddToCartPage = () => {
             }
 
             const { id: razorpay_order_id, amount, currency } = orderRes.data.order;
+            const razorpayKey = orderRes.data.key || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+
+            if (!razorpayKey) {
+                setPaymentLoading(false);
+                toast.error('Razorpay key is not configured.');
+                return;
+            }
 
             const options = {
-                key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
+                key: razorpayKey,
                 amount: amount,
                 currency: currency,
                 name: 'CoderHaveli',
@@ -184,7 +191,7 @@ const AddToCartPage = () => {
                                 price: item.price,
                                 quantity: item.quantity
                             })),
-                            amount: totalAmount / 100, // Convert back to rupees
+                            amount: totalAmount,
                         };
 
                         const verifyRes = await axiosInstance.post('/api/payment/verify', payload);

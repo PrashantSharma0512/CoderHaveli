@@ -8,7 +8,7 @@ export const DEFAULT_DESCRIPTION =
 export function constructMetadata({
   title,
   description = DEFAULT_DESCRIPTION,
-  image = '/lo.jpeg',
+  image = '/coderhaveli-logo.png',
   canonical = '',
   noIndex = false,
   keywords = [],
@@ -58,9 +58,12 @@ export function constructMetadata({
     metadataBase: new URL(SITE_URL),
     manifest: '/site.webmanifest',
     icons: {
-      icon: '/lo.jpeg',
-      shortcut: '/lo.jpeg',
-      apple: '/lo.jpeg',
+      icon: [
+        { url: '/favicon-light.png', media: '(prefers-color-scheme: light)' },
+        { url: '/favicon-dark.png', media: '(prefers-color-scheme: dark)' },
+      ],
+      shortcut: '/favicon-light.png',
+      apple: '/apple-touch-icon.png',
     },
     alternates: {
       canonical: canonicalUrl,
@@ -129,8 +132,8 @@ export function generateOrganizationJsonLd() {
       'CoderHaveli Coding Arena',
     ],
     url: SITE_URL,
-    logo: `${SITE_URL}/lo.jpeg`,
-    image: `${SITE_URL}/lo.jpeg`,
+    logo: `${SITE_URL}/coderhaveli-logo.png`,
+    image: `${SITE_URL}/coderhaveli-logo.png`,
     description: DEFAULT_DESCRIPTION,
     disambiguatingDescription:
       'CoderHaveli (coderhaveli.com) is India\'s premier online coding platform dedicated to Data Structures and Algorithms (DSA), real-time competitive programming contests, live multi-language compilation, and Code Tapasya daily streak tracking. Founded by Prashant Sharma, it is an independent interactive programming arena and is distinct from generic "code haveli" or unrelated software repositories.',

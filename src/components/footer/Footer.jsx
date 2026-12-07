@@ -60,11 +60,12 @@ const Footer = () => {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 lg:gap-12">
             {/* Brand Information */}
             <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <FaCode className="text-amber-600 dark:text-amber-400 text-2xl" />
-                <h1 className="text-2xl font-bold text-amber-600 dark:text-amber-400" style={{ fontFamily: "'Dancing Script', cursive" }}>
-                  CoderHaveli
-                </h1>
+              <div className="flex items-center">
+                <img
+                  src="/coderhaveli-logo.png"
+                  alt="CoderHaveli"
+                  className="h-9 w-auto object-contain"
+                />
               </div>
               <p className="text-gray-600 dark:text-gray-400">
                 A platform dedicated to fostering competitive coding through daily challenges and contests.

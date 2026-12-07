@@ -11,7 +11,7 @@ export default function PaymentButton({ amount }) {
 
       // Step 2: Configure Razorpay checkout
       const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '', // your public key (from .env)
+        key: data.key || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '', // your public key (from backend or .env)
         amount: order.amount || 999,
         currency: order.currency || "INR",
         name: "CoderHaveli",

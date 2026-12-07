@@ -63,11 +63,11 @@ function Checkout() {
       if (!sdkLoaded) {
         setLoading(false);
         toast.error("Razorpay SDK failed to load.");
+        return;
       }
 
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || '';
       const orderRes = await axiosInstance.post(
-        `${apiBase}/api/payment/order`,
+        `/api/payment/order`,
         {
           amount: course.price,
           currency: "INR",
@@ -76,12 +76,20 @@ function Checkout() {
 
       if (!orderRes.data.success || !orderRes.data.order) {
         setLoading(false);
-        toast.error("Order creation failed on server.");
+        toast.error(orderRes.data?.message || "Order creation failed on server.");
+        return;
       }
       const { id: razorpay_order_id, amount, currency } = orderRes.data.order;
+      const razorpayKey = orderRes.data.key || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+
+      if (!razorpayKey) {
+        setLoading(false);
+        toast.error("Razorpay key is not configured.");
+        return;
+      }
 
       const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
+        key: razorpayKey,
         amount: amount,
         currency: currency,
         name: "CoderHaveli",
@@ -100,7 +108,7 @@ function Checkout() {
             };
 
             const verifyRes = await axiosInstance.post(
-              `${apiBase}/api/payment/verify`,
+              `/api/payment/verify`,
               payload
             );
 

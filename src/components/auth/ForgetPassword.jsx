@@ -1,31 +1,46 @@
 'use client';
 
-import { useState } from "react";
-import axiosInstance from "../helper/axiosInstance";
-import { useNavigate } from "react-router";
-import { FiMail, FiLock, FiKey, FiArrowRight } from "react-icons/fi";
+import { useState } from 'react';
+import axiosInstance from '../helper/axiosInstance';
+import { useNavigate, Link } from 'react-router';
+import {
+  FiMail,
+  FiLock,
+  FiKey,
+  FiArrowRight,
+  FiArrowLeft,
+  FiCheckCircle,
+  FiEye,
+  FiEyeOff,
+  FiShield,
+  FiLayers,
+  FiCode,
+  FiAward,
+} from 'react-icons/fi';
 
 export default function ForgotPassword() {
-  const [step, setStep] = useState("email"); // 'email' | 'otp' | 'reset'
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [step, setStep] = useState('email'); // 'email' | 'otp' | 'reset' | 'done'
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setError("");
+    setError('');
+    setMessage('');
     try {
-      const res = await axiosInstance.post("/api/auth/forgot-password", { email });
+      const res = await axiosInstance.post('/api/auth/forgot-password', { email });
       setMessage(res.data.message);
-      setStep("otp");
+      setStep('otp');
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to send OTP");
+      setError(err.response?.data?.message || 'Failed to send OTP');
     } finally {
       setIsLoading(false);
     }
@@ -34,13 +49,14 @@ export default function ForgotPassword() {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setError("");
+    setError('');
+    setMessage('');
     try {
-      const res = await axiosInstance.post("/api/auth/verify-password-reset-otp", { email, otp });
+      const res = await axiosInstance.post('/api/auth/verify-password-reset-otp', { email, otp });
       setMessage(res.data.message);
-      setStep("reset");
+      setStep('reset');
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid OTP");
+      setError(err.response?.data?.message || 'Invalid OTP');
     } finally {
       setIsLoading(false);
     }
@@ -49,228 +65,264 @@ export default function ForgotPassword() {
   const handleResetPassword = async (e) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      return setError("Passwords do not match.");
+      return setError('Passwords do not match.');
     }
 
     setIsLoading(true);
-    setError("");
+    setError('');
+    setMessage('');
     try {
-      const res = await axiosInstance.post("/api/auth/reset-password", { email, newPassword });
+      const res = await axiosInstance.post('/api/auth/reset-password', { email, newPassword });
       setMessage(res.data.message);
-      setStep("done");
+      setStep('done');
       setTimeout(() => {
-        navigate("/login");
-      }, 2000);
+        navigate('/login');
+      }, 1500);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to reset password");
+      setError(err.response?.data?.message || 'Failed to reset password');
     } finally {
       setIsLoading(false);
     }
   };
 
+  const stepIndex = ['email', 'otp', 'reset'].indexOf(step);
+
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-blue-50 to-white dark:from-blue-900 dark:to-blue-800">
-      <div className="w-full max-w-md px-4">
-        <div className="bg-white dark:bg-blue-900 rounded-xl shadow-lg overflow-hidden border border-amber-200 dark:border-blue-700">
-          <div className="bg-amber-100 dark:bg-blue-800 p-6 text-center border-b border-amber-200 dark:border-blue-700">
-            <h2 className="text-2xl font-bold text-amber-800 dark:text-amber-100">Password Recovery</h2>
-            <p className="text-amber-600 dark:text-amber-200 mt-1">
-              {step === "email" && "Enter your email to get started"}
-              {step === "otp" && "Check your email for the OTP"}
-              {step === "reset" && "Create your new password"}
-              {step === "done" && "Password reset successfully!"}
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-50/60 via-white to-slate-100 dark:from-gray-950 dark:via-gray-950 dark:to-indigo-950/30 p-4 sm:p-6 transition-colors duration-200">
+      <div className="w-full max-w-4xl bg-white dark:bg-gray-900 border border-amber-200/80 dark:border-gray-800 rounded-3xl shadow-xl shadow-amber-500/5 dark:shadow-indigo-950/40 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        {/* Left Brand Panel */}
+        <div className="lg:col-span-5 bg-gradient-to-br from-amber-500 via-amber-600 to-orange-600 dark:from-indigo-950 dark:via-gray-900 dark:to-indigo-900 p-7 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden">
+          <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-white/10 dark:bg-indigo-500/15 blur-2xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-amber-300/20 dark:bg-violet-500/15 blur-2xl pointer-events-none" />
+
+          <div className="relative z-10 space-y-5">
+            <Link to="/" className="inline-flex items-center gap-2.5 bg-white/95 dark:bg-gray-950/80 px-3.5 py-2 rounded-xl shadow-sm">
+              <img src="/coderhaveli-logo.png" alt="CoderHaveli" className="h-7 w-auto object-contain" />
+            </Link>
+
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+                Account Recovery
+              </h2>
+              <p className="mt-2 text-sm text-amber-50/90 dark:text-gray-300 leading-relaxed">
+                Verify your email with a one-time code and get right back to your courses and contests.
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-8 space-y-3.5 text-xs sm:text-sm">
+            {[
+              { icon: FiShield, text: 'Secure 6-digit OTP verification' },
+              { icon: FiLayers, text: 'Free System Design & JS Masterclasses' },
+              { icon: FiCode, text: '2,800+ DSA Problems & Code Tapasya' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.text}
+                  className="flex items-center gap-3 bg-white/10 dark:bg-white/5 border border-white/15 dark:border-indigo-500/20 rounded-xl px-3.5 py-2.5 backdrop-blur-xs"
+                >
+                  <Icon className="w-4 h-4 text-amber-100 dark:text-indigo-300 flex-shrink-0" />
+                  <span className="font-medium text-white/95">{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Form Panel */}
+        <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+              Reset your password
+            </h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              {step === 'email' && 'Enter your registered email address to receive an OTP.'}
+              {step === 'otp' && `Enter the 6-digit OTP sent to ${email}.`}
+              {step === 'reset' && 'Choose a strong new password for your account.'}
+              {step === 'done' && 'Password reset successfully! Redirecting to login...'}
             </p>
           </div>
 
-          <form
-            onSubmit={
-              step === "email"
-                ? handleSendOtp
-                : step === "otp"
+          {/* Stepper */}
+          <div className="flex items-center justify-between mb-6 px-2">
+            {[
+              { id: 'email', label: 'Email' },
+              { id: 'otp', label: 'Verify OTP' },
+              { id: 'reset', label: 'New Password' },
+            ].map((s, i) => {
+              const isCurrent = step === s.id;
+              const isDone = step === 'done' || stepIndex > i;
+              return (
+                <div key={s.id} className="flex flex-col items-center flex-1">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition ${
+                      isDone
+                        ? 'bg-emerald-500 text-white'
+                        : isCurrent
+                        ? 'bg-amber-500 dark:bg-indigo-600 text-white shadow-sm'
+                        : 'bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
+                    }`}
+                  >
+                    {isDone ? <FiCheckCircle className="w-4 h-4" /> : i + 1}
+                  </div>
+                  <span className="text-[11px] font-semibold mt-1 text-gray-500 dark:text-gray-400">
+                    {s.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {(error || message) && (
+            <div
+              className={`mb-5 p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2.5 border ${
+                error
+                  ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+              }`}
+            >
+              {!error && <FiCheckCircle className="w-4 h-4 flex-shrink-0" />}
+              <span>{error || message}</span>
+            </div>
+          )}
+
+          {step !== 'done' && (
+            <form
+              onSubmit={
+                step === 'email'
+                  ? handleSendOtp
+                  : step === 'otp'
                   ? handleVerifyOtp
                   : handleResetPassword
-            }
-            className="p-6 space-y-6"
-          >
-            {/* Step indicators */}
-            <div className="flex justify-between items-center">
-              {["email", "otp", "reset"].map((s, i) => (
-                <div key={s} className="flex flex-col items-center">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center ${step === s
-                        ? "bg-amber-500 text-white"
-                        : step === "done" || ["email", "otp", "reset"].indexOf(step) > i
-                          ? "bg-green-500 text-white"
-                          : "bg-gray-200 dark:bg-blue-700 text-gray-600 dark:text-gray-300"
-                      }`}
-                  >
-                    {i + 1}
-                  </div>
-                  <span className="text-xs mt-1 text-gray-500 dark:text-gray-400 capitalize">{s}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Email Step */}
-            {step === "email" && (
-              <div className="space-y-4">
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <FiMail className="text-amber-500 dark:text-amber-300" />
-                  </div>
-                  <input
-                    type="email"
-                    placeholder="your@coderhaveli.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-white dark:bg-blue-800 border border-amber-200 dark:border-blue-700 rounded-lg text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent dark:focus:ring-amber-300"
-                    required
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full flex justify-center items-center py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-lg transition duration-200 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-blue-900"
-                >
-                  {isLoading ? (
-                    <span className="animate-spin mr-2">↻</span>
-                  ) : (
-                    <FiArrowRight className="mr-2" />
-                  )}
-                  Send OTP
-                </button>
-              </div>
-            )}
-
-            {/* OTP Step */}
-            {step === "otp" && (
-              <div className="space-y-4">
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <FiKey className="text-amber-500 dark:text-amber-300" />
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Enter 6-digit OTP"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-white dark:bg-blue-800 border border-amber-200 dark:border-blue-700 rounded-lg text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent dark:focus:ring-amber-300"
-                    required
-                    maxLength={6}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full flex justify-center items-center py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-lg transition duration-200 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-blue-900"
-                >
-                  {isLoading ? (
-                    <span className="animate-spin mr-2">↻</span>
-                  ) : (
-                    <FiArrowRight className="mr-2" />
-                  )}
-                  Verify OTP
-                </button>
-              </div>
-            )}
-
-            {/* Reset Password Step */}
-            {step === "reset" && (
-              <div className="space-y-4">
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <FiLock className="text-amber-500 dark:text-amber-300" />
-                  </div>
-                  <input
-                    type="password"
-                    placeholder="New Password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-white dark:bg-blue-800 border border-amber-200 dark:border-blue-700 rounded-lg text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent dark:focus:ring-amber-300"
-                    required
-                    minLength={8}
-                  />
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <FiLock className="text-amber-500 dark:text-amber-300" />
-                  </div>
-                  <input
-                    type="password"
-                    placeholder="Confirm New Password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-white dark:bg-blue-800 border border-amber-200 dark:border-blue-700 rounded-lg text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent dark:focus:ring-amber-300"
-                    required
-                    minLength={8}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full flex justify-center items-center py-3 px-4 bg-green-500 hover:bg-green-600 text-white font-medium rounded-lg transition duration-200 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-blue-900"
-                >
-                  {isLoading ? (
-                    <span className="animate-spin mr-2">↻</span>
-                  ) : (
-                    <FiArrowRight className="mr-2" />
-                  )}
-                  Reset Password
-                </button>
-              </div>
-            )}
-
-            {/* Success Message */}
-            {step === "done" && (
-              <div className="text-center py-6">
-                <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-8 w-8 text-white"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
+              }
+              className="space-y-4"
+            >
+              {step === 'email' && (
+                <div>
+                  <label htmlFor="recover-email" className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <FiMail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
+                    <input
+                      id="recover-email"
+                      type="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-indigo-500 focus:border-transparent transition"
                     />
-                  </svg>
+                  </div>
                 </div>
-                <h3 className="text-xl font-semibold text-amber-800 dark:text-amber-100 mb-2">Password Reset Successful!</h3>
-                <p className="text-gray-600 dark:text-blue-200">
-                  You'll be redirected to login page shortly...
-                </p>
-              </div>
-            )}
+              )}
 
-            {/* Messages */}
-            {message && (
-              <div className="p-3 bg-amber-100 dark:bg-blue-800 text-amber-800 dark:text-amber-100 rounded-lg text-sm border border-amber-200 dark:border-blue-700">
-                {message}
-              </div>
-            )}
-            {error && (
-              <div className="p-3 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 rounded-lg text-sm border border-red-200 dark:border-red-700">
-                {error}
-              </div>
-            )}
+              {step === 'otp' && (
+                <div>
+                  <label htmlFor="recover-otp" className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                    6-Digit OTP Code
+                  </label>
+                  <div className="relative">
+                    <FiKey className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
+                    <input
+                      id="recover-otp"
+                      type="text"
+                      placeholder="Enter 6-digit OTP"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      required
+                      maxLength={6}
+                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-base tracking-widest font-mono focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-indigo-500 focus:border-transparent transition"
+                    />
+                  </div>
+                </div>
+              )}
 
-            {/* Back to login link */}
-            {step !== "done" && (
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => navigate("/login")}
-                  className="text-amber-600 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-100 text-sm font-medium transition duration-200"
-                >
-                  ← Back to login
-                </button>
-              </div>
-            )}
-          </form>
+              {step === 'reset' && (
+                <>
+                  <div>
+                    <label htmlFor="new-password" className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                      New Password
+                    </label>
+                    <div className="relative">
+                      <FiLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
+                      <input
+                        id="new-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        placeholder="Minimum 6 characters"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        required
+                        minLength={6}
+                        className="w-full pl-10 pr-11 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-indigo-500 focus:border-transparent transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+                        aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showNewPassword ? <FiEyeOff className="w-4 h-4" /> : <FiEye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="confirm-password" className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                      Confirm Password
+                    </label>
+                    <div className="relative">
+                      <FiLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
+                      <input
+                        id="confirm-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        placeholder="Re-enter new password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                        minLength={6}
+                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-indigo-500 focus:border-transparent transition"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3 px-6 rounded-xl font-bold text-sm sm:text-base text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 dark:from-indigo-600 dark:to-indigo-700 dark:hover:from-indigo-500 dark:hover:to-indigo-600 shadow-md shadow-amber-500/20 dark:shadow-indigo-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {step === 'email' && 'Send OTP'}
+                      {step === 'otp' && 'Verify OTP'}
+                      {step === 'reset' && 'Reset Password'}
+                    </span>
+                    <FiArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* Footer */}
+          <div className="mt-6 pt-5 border-t border-gray-100 dark:border-gray-800 text-center">
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-600 hover:text-amber-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition"
+            >
+              <FiArrowLeft className="w-4 h-4" />
+              <span>Back to Sign In</span>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

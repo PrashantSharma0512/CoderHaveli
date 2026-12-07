@@ -24,15 +24,18 @@ export default function TopicQuiz({ questions, topicTitle, onQuizComplete }: Top
     return null;
   }
 
-  const handleSelect = (qId: string, optionIdx: number) => {
+  const getQKey = (q: QuizQuestion & { _id?: string }, idx: number) =>
+    String(q._id || q.id || idx);
+
+  const handleSelect = (qKey: string, optionIdx: number) => {
     if (submitted) return;
-    setSelectedAnswers((prev) => ({ ...prev, [qId]: optionIdx }));
+    setSelectedAnswers((prev) => ({ ...prev, [qKey]: optionIdx }));
   };
 
   const handleSubmit = () => {
     setSubmitted(true);
     const score = questions.reduce(
-      (acc, q) => acc + (selectedAnswers[q.id] === q.correctIndex ? 1 : 0),
+      (acc, q, idx) => acc + (selectedAnswers[getQKey(q as any, idx)] === q.correctIndex ? 1 : 0),
       0
     );
     onQuizComplete?.(score, questions.length);
@@ -46,7 +49,7 @@ export default function TopicQuiz({ questions, topicTitle, onQuizComplete }: Top
   const answeredCount = Object.keys(selectedAnswers).length;
   const allAnswered = answeredCount === questions.length;
   const score = questions.reduce(
-    (acc, q) => acc + (selectedAnswers[q.id] === q.correctIndex ? 1 : 0),
+    (acc, q, idx) => acc + (selectedAnswers[getQKey(q as any, idx)] === q.correctIndex ? 1 : 0),
     0
   );
 
@@ -81,12 +84,13 @@ export default function TopicQuiz({ questions, topicTitle, onQuizComplete }: Top
       {/* Questions */}
       <div className="space-y-6">
         {questions.map((q, qIdx) => {
-          const selected = selectedAnswers[q.id];
+          const qKey = getQKey(q as any, qIdx);
+          const selected = selectedAnswers[qKey];
           const isCorrect = selected === q.correctIndex;
 
           return (
             <div
-              key={q.id}
+              key={qKey}
               className="p-4 sm:p-5 rounded-xl bg-amber-50/40 dark:bg-gray-950/60 border border-gray-200 dark:border-gray-800 space-y-3"
             >
               <p className="font-semibold text-sm sm:text-base text-gray-900 dark:text-white">
@@ -125,7 +129,7 @@ export default function TopicQuiz({ questions, topicTitle, onQuizComplete }: Top
                       key={optIdx}
                       type="button"
                       disabled={submitted}
-                      onClick={() => handleSelect(q.id, optIdx)}
+                      onClick={() => handleSelect(qKey, optIdx)}
                       className={`w-full text-left px-4 py-3 rounded-xl border text-xs sm:text-sm transition flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default ${optionClasses}`}
                     >
                       <span className="flex items-center gap-3">

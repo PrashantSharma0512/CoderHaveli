@@ -109,16 +109,21 @@ export default function ContestPassPage() {
         return;
       }
 
-      const { orderId, amount, currency, keyId } = orderRes.data;
+      const { orderId, amount, currency, keyId, key } = orderRes.data;
+      const razorpayKey = keyId || key || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+
+      if (!razorpayKey || !orderId) {
+        toast.error('Payment gateway configuration is incomplete. Please try again.');
+        return;
+      }
 
       // Configure Razorpay Checkout options
       const options = {
-        key: keyId,
+        key: razorpayKey,
         amount: amount,
         currency: currency || 'INR',
         name: 'CoderHaveli',
         description: `Contest Pass - ${plan.name}`,
-        image: 'https://coderhaveli.com/logo.png',
         order_id: orderId,
         prefill: {
           name: user?.name || '',
@@ -157,6 +162,9 @@ export default function ContestPassPage() {
       };
 
       const razorpayInstance = new window.Razorpay(options);
+      razorpayInstance.on('payment.failed', (response) => {
+        toast.error(response?.error?.description || 'Payment failed. Please try again.');
+      });
       razorpayInstance.open();
 
     } catch (err) {

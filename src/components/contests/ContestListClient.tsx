@@ -37,6 +37,11 @@ export default function ContestListClient({
 }: ContestListClientProps) {
   const router = useRouter();
   const { isAuthenticated, role } = useSelector((state: any) => state.login || {});
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const [contests, setContests] = useState<any[]>(initialContests);
   const [loading, setLoading] = useState<boolean>(initialContests.length === 0);
@@ -243,7 +248,7 @@ export default function ContestListClient({
               <span>Host Contest</span>
             </Link>
 
-            {role === 'admin' && (
+            {mounted && role === 'admin' && (
               <Link
                 href="/admin/contests"
                 className="inline-flex items-center gap-2 px-3.5 py-2 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 rounded-xl text-xs font-bold shadow-xs transition-all"

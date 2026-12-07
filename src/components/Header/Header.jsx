@@ -11,7 +11,6 @@ import HaveliCoinIcon from "../common/HaveliCoinIcon";
 import { useDispatch, useSelector } from 'react-redux';
 import axiosInstance from '../helper/axiosInstance';
 import { userAvatar, userDetails } from '../../store/slice/authSlice';
-import logo from '../../assets/lo.jpeg'
 
 const Header = () => {
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -90,11 +89,14 @@ const Header = () => {
           {/* Logo - Centered on mobile */}
           <Link
             to="/"
-            className="text-4xl font-bold text-amber-600 dark:text-amber-400 max-md:mx-auto"
+            className="flex items-center max-md:mx-auto"
             aria-label="CoderHaveli Home"
-            style={{ fontFamily: "'Dancing Script', cursive" }}
           >
-            CoderHaveli
+            <img
+              src="/coderhaveli-logo.png"
+              alt="CoderHaveli"
+              className="h-9 sm:h-10 w-auto object-contain"
+            />
           </Link>
 
           {/* Server Restarter */}
@@ -227,6 +229,26 @@ const Header = () => {
                           <span>My Course</span>
                           <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">↗</span>
                         </Link>
+
+                        {(role === 'college_admin' || role === 'admin') && (
+                          <>
+                            <div className="border-t border-gray-100 dark:border-gray-700 mx-3 my-1"></div>
+                            <Link
+                              to="/college-admin"
+                              className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-amber-50/50 dark:hover:bg-gray-700/80 transition-colors"
+                              onClick={() => setShowAccountMenu(false)}
+                            >
+                              <div className="p-1.5 mr-2 rounded-md bg-amber-100/50 dark:bg-gray-700">
+                                <svg className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                                </svg>
+                              </div>
+                              <span>College Portal</span>
+                              <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">↗</span>
+                            </Link>
+                          </>
+                        )}
 
                         <div className="border-t border-gray-100 dark:border-gray-700 mx-3 my-1"></div>
 

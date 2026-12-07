@@ -13,6 +13,7 @@ function ServerStarter() {
         setStarted(false);
         try {
             await axios.get('https://coderhaveli-compiler.onrender.com/server-starter');
+            // await axios.get('http://localhost:5000/server-starter');
             toast.success("Compiler Server is now active!"); 
             setStarted(true);
         } catch (err) {
