@@ -11,6 +11,7 @@ import AnalyticsTraffic from './AnalyticsTraffic';
 import HaveliCoinsContent from './HaveliCoinsContent';
 import PrivacyPolicyContent from './PrivacyPolicyContent';
 import CoursesContent from './CoursesContent';
+import CollegeAdminsContent from './CollegeAdminsContent';
 
 const ContentContainer = ({
   activeTab,
@@ -61,6 +62,7 @@ const ContentContainer = ({
       AnalyticsTraffic: () => <AnalyticsTraffic />,
       coins: () => <HaveliCoinsContent />,
       privacy: () => <PrivacyPolicyContent />,
+      'college-admins': () => <CollegeAdminsContent />,
     };
 
     return components[activeTab] ? components[activeTab]() : components.dashboard();

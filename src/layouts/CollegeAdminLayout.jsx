@@ -33,7 +33,7 @@ export default function CollegeAdminLayout({ children }) {
     return null;
   }
 
-  if (role !== 'college_admin' && role !== 'admin') {
+  if (role !== 'college_admin' && role !== 'admin' && role !== 'teacher') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-gray-950 px-4">
         <div className="max-w-md w-full rounded-2xl bg-white dark:bg-gray-900 border border-amber-200/80 dark:border-gray-800 shadow-xl p-8 text-center">
@@ -41,10 +41,10 @@ export default function CollegeAdminLayout({ children }) {
             <ShieldAlert className="w-7 h-7" />
           </div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
-            College Admin Access Required
+            College Portal Access Required
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
-            This portal is exclusively for college coordinators and organizers with an active College Contest Plan.
+            This portal is exclusively for college admins, teachers, and coordinators.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link

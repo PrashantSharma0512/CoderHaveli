@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSelector } from 'react-redux';
 import axiosInstance from '@/components/helper/axiosInstance';
 import {
   Award,
@@ -23,6 +24,7 @@ import {
   ShieldAlert,
   Trash2,
   Trophy,
+  UserPlus,
   Users,
   X,
   AlertTriangle,
@@ -159,7 +161,17 @@ interface SubmissionItem {
   createdAt: string;
 }
 
-type ActiveTab = 'overview' | 'contests' | 'report' | 'submissions';
+type ActiveTab = 'overview' | 'contests' | 'report' | 'submissions' | 'teachers';
+
+interface TeacherItem {
+  _id: string;
+  name: string;
+  email: string;
+  username?: string;
+  phone?: number;
+  department?: string;
+  createdAt?: string;
+}
 
 const initialContestForm = {
   title: '',
@@ -195,6 +207,10 @@ function getStudentDept(s: TopStudent) {
 }
 
 export default function CollegeAdminClient() {
+  const role = useSelector((state: { login?: { role?: string } }) => state.login?.role);
+  const isTeacher = role === 'teacher';
+  const canManage = role === 'college_admin' || role === 'admin';
+
   const [loading, setLoading] = useState(true);
   const [needsCollegeSetup, setNeedsCollegeSetup] = useState(false);
   const [college, setCollege] = useState<CollegeInfo | null>(null);
@@ -240,6 +256,19 @@ export default function CollegeAdminClient() {
     gradingNote: '',
   });
   const [gradeSubmitting, setGradeSubmitting] = useState(false);
+
+  // Teachers Management (College Admin / Super Admin only)
+  const [teachers, setTeachers] = useState<TeacherItem[]>([]);
+  const [teachersLoading, setTeachersLoading] = useState(false);
+  const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const [teacherSubmitting, setTeacherSubmitting] = useState(false);
+  const [teacherForm, setTeacherForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    department: '',
+    phone: '',
+  });
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -320,26 +349,86 @@ export default function CollegeAdminClient() {
           (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
           'Failed to load submissions';
         showToast('error', msg);
-      } finally {
-        setSubmissionsLoading(false);
-      }
-    },
-    [showToast]
+    } finally {
+      setSubmissionsLoading(false);
+    }
+  },
+  [showToast]
   );
+
+  const fetchTeachers = useCallback(async () => {
+    if (!canManage) return;
+    setTeachersLoading(true);
+    try {
+      const res = await axiosInstance.get('/api/college-admin/teachers');
+      setTeachers(res.data?.data || []);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to load teachers';
+      showToast('error', msg);
+    } finally {
+      setTeachersLoading(false);
+    }
+  }, [canManage, showToast]);
+
+  const handleCreateTeacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTeacherSubmitting(true);
+    try {
+      const payload = {
+        name: teacherForm.name.trim(),
+        email: teacherForm.email.trim(),
+        ...(teacherForm.password ? { password: teacherForm.password } : {}),
+        ...(teacherForm.department ? { department: teacherForm.department.trim() } : {}),
+        ...(teacherForm.phone ? { phone: teacherForm.phone.trim() } : {}),
+      };
+      const res = await axiosInstance.post('/api/college-admin/teachers', payload);
+      showToast('success', res.data?.message || 'Teacher added successfully');
+      setTeacherModalOpen(false);
+      setTeacherForm({ name: '', email: '', password: '', department: '', phone: '' });
+      fetchTeachers();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to add teacher';
+      showToast('error', msg);
+    } finally {
+      setTeacherSubmitting(false);
+    }
+  };
+
+  const handleRemoveTeacher = async (teacherId: string, name: string) => {
+    if (!window.confirm(`Remove teacher access for "${name}"?`)) return;
+    try {
+      await axiosInstance.delete(`/api/college-admin/teachers/${teacherId}`);
+      showToast('success', 'Teacher removed');
+      fetchTeachers();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to remove teacher';
+      showToast('error', msg);
+    }
+  };
 
   useEffect(() => {
     if (activeTab === 'report' && selectedContestId) {
       fetchContestReport(selectedContestId);
     } else if (activeTab === 'submissions' && selectedContestId) {
       fetchContestSubmissions(selectedContestId, verdictFilter, flaggedOnly);
+    } else if (activeTab === 'teachers' && canManage) {
+      fetchTeachers();
     }
   }, [
     activeTab,
     selectedContestId,
     verdictFilter,
     flaggedOnly,
+    canManage,
     fetchContestReport,
     fetchContestSubmissions,
+    fetchTeachers,
   ]);
 
   const handleSetupSubmit = async (e: React.FormEvent) => {
@@ -622,6 +711,11 @@ export default function CollegeAdminClient() {
                     {college.code}
                   </span>
                 )}
+                {isTeacher && (
+                  <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                    Teacher (Evaluate &amp; Report)
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 Tenant-Isolated Campus Contest &amp; Anti-Cheat Grading Workspace
@@ -638,13 +732,15 @@ export default function CollegeAdminClient() {
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Refresh</span>
               </button>
-              <button
-                onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-amber-500 to-orange-500 dark:from-indigo-600 dark:to-indigo-700 text-white shadow-md hover:opacity-95 transition-opacity"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Host Contest</span>
-              </button>
+              {canManage && (
+                <button
+                  onClick={openCreateModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-amber-500 to-orange-500 dark:from-indigo-600 dark:to-indigo-700 text-white shadow-md hover:opacity-95 transition-opacity"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Host Contest</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -744,6 +840,9 @@ export default function CollegeAdminClient() {
                   { id: 'contests' as ActiveTab, label: `Hosted Contests (${contests.length})`, icon: Trophy },
                   { id: 'report' as ActiveTab, label: 'KPIs & Leaderboard', icon: BarChart3 },
                   { id: 'submissions' as ActiveTab, label: 'Code Review & Grading', icon: Code2 },
+                  ...(canManage
+                    ? [{ id: 'teachers' as ActiveTab, label: 'Teachers', icon: Users }]
+                    : []),
                 ].map((tab) => {
                   const Icon = tab.icon;
                   const active = activeTab === tab.id;
@@ -918,13 +1017,15 @@ export default function CollegeAdminClient() {
                     <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
                       Create your first campus coding contest with invite code or email domain lock.
                     </p>
-                    <button
-                      onClick={openCreateModal}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-500 to-orange-500 dark:from-indigo-600 dark:to-indigo-700 text-white shadow-md"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Host First Contest
-                    </button>
+                    {canManage && (
+                      <button
+                        onClick={openCreateModal}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-500 to-orange-500 dark:from-indigo-600 dark:to-indigo-700 text-white shadow-md"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Host First Contest
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1014,22 +1115,24 @@ export default function CollegeAdminClient() {
                             </button>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() => openEditModal(c)}
-                              className="p-2 rounded-lg text-slate-500 hover:text-amber-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-gray-800"
-                              title="Edit contest"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteContest(c._id, c.title)}
-                              className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                              title="Delete contest"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                          {canManage && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => openEditModal(c)}
+                                className="p-2 rounded-lg text-slate-500 hover:text-amber-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-gray-800"
+                                title="Edit contest"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteContest(c._id, c.title)}
+                                className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                title="Delete contest"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -1342,9 +1445,164 @@ export default function CollegeAdminClient() {
                 </div>
               </div>
             )}
+
+            {/* TAB 5: TEACHERS MANAGEMENT (College Admin & Super Admin only) */}
+            {activeTab === 'teachers' && canManage && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold">College Teachers</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Teachers can view contest reports, inspect student code, and evaluate submissions, but cannot create, edit, or delete contests.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setTeacherModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-amber-500 to-orange-500 dark:from-indigo-600 dark:to-indigo-700 text-white shadow-sm hover:opacity-95 shrink-0"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    Add Teacher
+                  </button>
+                </div>
+
+                <div className="rounded-2xl bg-white dark:bg-gray-900 border border-amber-200/80 dark:border-gray-800 overflow-hidden shadow-xs">
+                  {teachersLoading ? (
+                    <div className="p-10 text-center text-sm text-slate-500">Loading teachers...</div>
+                  ) : teachers.length === 0 ? (
+                    <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                      No teachers added yet. Click &ldquo;Add Teacher&rdquo; to invite/create teachers for {college?.name || 'your college'}.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-50 dark:bg-gray-950/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+                          <tr>
+                            <th className="px-5 py-3">Name</th>
+                            <th className="px-5 py-3">Email</th>
+                            <th className="px-5 py-3">Department</th>
+                            <th className="px-5 py-3 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+                          {teachers.map((t) => (
+                            <tr key={t._id} className="hover:bg-amber-50/40 dark:hover:bg-gray-800/40">
+                              <td className="px-5 py-3.5 font-semibold">{t.name}</td>
+                              <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{t.email}</td>
+                              <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
+                                {t.department || '—'}
+                              </td>
+                              <td className="px-5 py-3.5 text-right">
+                                <button
+                                  onClick={() => handleRemoveTeacher(t._id, t.name)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Remove
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </>
         )}
       </main>
+
+      {/* Add Teacher Modal */}
+      {teacherModalOpen && canManage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-amber-200/80 dark:border-gray-800 shadow-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold">Add College Teacher</h2>
+              <button
+                onClick={() => setTeacherModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateTeacher} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Prof. Ananya Verma"
+                  value={teacherForm.name}
+                  onChange={(e) => setTeacherForm((p) => ({ ...p, name: e.target.value }))}
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-gray-950 border border-slate-200 dark:border-gray-800 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Email *</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="teacher@college.edu"
+                  value={teacherForm.email}
+                  onChange={(e) => setTeacherForm((p) => ({ ...p, email: e.target.value }))}
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-gray-950 border border-slate-200 dark:border-gray-800 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">
+                  Password (required for new user)
+                </label>
+                <input
+                  type="password"
+                  placeholder="Min 6 characters"
+                  value={teacherForm.password}
+                  onChange={(e) => setTeacherForm((p) => ({ ...p, password: e.target.value }))}
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-gray-950 border border-slate-200 dark:border-gray-800 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1">Department</label>
+                  <input
+                    type="text"
+                    placeholder="CSE"
+                    value={teacherForm.department}
+                    onChange={(e) => setTeacherForm((p) => ({ ...p, department: e.target.value }))}
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-gray-950 border border-slate-200 dark:border-gray-800 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1">Phone</label>
+                  <input
+                    type="text"
+                    placeholder="Optional"
+                    value={teacherForm.phone}
+                    onChange={(e) => setTeacherForm((p) => ({ ...p, phone: e.target.value }))}
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-gray-950 border border-slate-200 dark:border-gray-800 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setTeacherModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={teacherSubmitting}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-amber-500 to-orange-500 dark:from-indigo-600 dark:to-indigo-700 text-white disabled:opacity-60"
+                >
+                  {teacherSubmitting ? 'Adding...' : 'Add Teacher'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Create / Edit Contest Modal */}
       {contestModalOpen && (

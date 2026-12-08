@@ -64,6 +64,17 @@ export default function RootLayout({
       >
         {/* External SDKs loaded asynchronously after hydration */}
         <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-KJX8JXGP"
+          strategy="afterInteractive"
+        />
+        <Script id="gtm-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
+        <Script
           src="https://checkout.razorpay.com/v1/checkout.js"
           strategy="lazyOnload"
         />

@@ -16,7 +16,8 @@ import {
   Trophy,
   Coins,
   ShieldCheck,
-  BookOpen
+  BookOpen,
+  GraduationCap
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user, onCloseMobile }) => {
@@ -60,6 +61,12 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user, onCloseMobile 
         icon: <Trophy className="w-5 h-5" />,
         color: 'text-amber-400',
         link: '/admin/contests'
+      },
+      {
+        id: 'college-admins',
+        label: 'College Admins',
+        icon: <GraduationCap className="w-5 h-5" />,
+        color: 'text-indigo-400'
       },
       {
         id: 'questions',
