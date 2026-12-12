@@ -461,18 +461,18 @@ function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJ
           </div>
 
           {/* Problem description content - dark mode text contrast fixed */}
-          <div className='prose prose-gray dark:prose-invert max-w-none break-words text-gray-800 dark:text-gray-200'>
+          <div className='prose prose-gray dark:prose-invert max-w-none break-words text-gray-800 dark:text-gray-200 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:overflow-x-visible [&_code]:break-words'>
             {renderMathJax(problem.quesDesc)}
           </div>
 
           {/* Render structured examples only if quesDesc does not already embed them */}
           {(!/Example\s*1:?/i.test(problem.quesDesc || '')) && problem.problemExample?.map((exmp, i) => (
-            <div key={i} className='bg-gray-50 dark:bg-gray-800/90 p-4 rounded-lg border border-gray-200 dark:border-gray-700 overflow-x-auto'>
+            <div key={i} className='bg-gray-50 dark:bg-gray-800/90 p-4 rounded-lg border border-gray-200 dark:border-gray-700 break-words'>
               <h3 className='text-lg font-medium mb-2 text-gray-800 dark:text-gray-200'>Example {i + 1}</h3>
               <div className='space-y-2 text-gray-700 dark:text-gray-300'>
-                <p><span className='font-semibold'>Input:</span> <code className="break-all bg-gray-100 dark:bg-gray-900 px-1 rounded">{exmp.input}</code></p>
-                <p><span className='font-semibold'>Output:</span> <code className="break-all bg-gray-100 dark:bg-gray-900 px-1 rounded">{exmp.output}</code></p>
-                {exmp.explaination && <p><span className='font-semibold'>Explanation:</span> {exmp.explaination}</p>}
+                <p><span className='font-semibold'>Input:</span> <code className="break-words whitespace-pre-wrap bg-gray-100 dark:bg-gray-900 px-1 rounded">{exmp.input}</code></p>
+                <p><span className='font-semibold'>Output:</span> <code className="break-words whitespace-pre-wrap bg-gray-100 dark:bg-gray-900 px-1 rounded">{exmp.output}</code></p>
+                {exmp.explaination && <p className="break-words"><span className='font-semibold'>Explanation:</span> {exmp.explaination}</p>}
               </div>
             </div>
           ))}

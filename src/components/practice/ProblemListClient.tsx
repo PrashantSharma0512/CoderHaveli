@@ -397,7 +397,7 @@ export default function ProblemListClient({
 
         {/* Row 2: Topic Filter Bar */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2 w-full overflow-hidden">
+          <div className="flex items-center gap-2 w-full">
             {/* Topic Filter Dropdown Button */}
             <div className="relative shrink-0" ref={dropdownRef}>
               <button
@@ -478,7 +478,7 @@ export default function ProblemListClient({
             {/* Horizontal Topic Pills Bar */}
             <div
               ref={topicScrollRef}
-              className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none flex-1"
+              className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none flex-1 min-w-0"
             >
               <button
                 onClick={() => handleTopicChange('All')}

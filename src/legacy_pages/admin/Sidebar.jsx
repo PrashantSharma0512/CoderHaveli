@@ -17,7 +17,8 @@ import {
   Coins,
   ShieldCheck,
   BookOpen,
-  GraduationCap
+  GraduationCap,
+  Cpu
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user, onCloseMobile }) => {
@@ -67,6 +68,12 @@ const Sidebar = ({ activeTab, setActiveTab, mobileMenuOpen, user, onCloseMobile 
         label: 'College Admins',
         icon: <GraduationCap className="w-5 h-5" />,
         color: 'text-indigo-400'
+      },
+      {
+        id: 'compiler',
+        label: 'Compiler Service',
+        icon: <Cpu className="w-5 h-5" />,
+        color: 'text-sky-400'
       },
       {
         id: 'questions',

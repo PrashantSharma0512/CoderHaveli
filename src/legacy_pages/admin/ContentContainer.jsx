@@ -12,6 +12,7 @@ import HaveliCoinsContent from './HaveliCoinsContent';
 import PrivacyPolicyContent from './PrivacyPolicyContent';
 import CoursesContent from './CoursesContent';
 import CollegeAdminsContent from './CollegeAdminsContent';
+import CompilerSettingsContent from './CompilerSettingsContent';
 
 const ContentContainer = ({
   activeTab,
@@ -63,6 +64,7 @@ const ContentContainer = ({
       coins: () => <HaveliCoinsContent />,
       privacy: () => <PrivacyPolicyContent />,
       'college-admins': () => <CollegeAdminsContent />,
+      compiler: () => <CompilerSettingsContent />,
     };
 
     return components[activeTab] ? components[activeTab]() : components.dashboard();
