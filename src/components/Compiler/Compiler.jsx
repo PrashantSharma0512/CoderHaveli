@@ -10,38 +10,28 @@ import { MdDelete } from "react-icons/md";
 import { GrTest } from "react-icons/gr";
 import { HiOutlineCode } from "react-icons/hi";
 import { FiSave } from "react-icons/fi";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   Box,
-  Button,
-  CircularProgress,
-  CircularProgressLabel,
-  Code,
-  Flex,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
   ModalOverlay,
-  Progress,
   Spinner,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
-  Tabs,
   Text,
-  useColorModeValue,
   useDisclosure,
-  VStack
 } from "@chakra-ui/react";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import axiosInstance from "../helper/axiosInstance";
-import { CheckCircleIcon, PlayIcon, XCircleIcon, ClockIcon, CpuIcon, ChevronUp, ChevronDown } from "lucide-react";
-import { MdCelebration as CelebrationIcon } from 'react-icons/md';
-import Confetti from "react-confetti";
+import {
+  CheckCircle2,
+  Play,
+  XCircle,
+  Clock,
+  Cpu,
+  ChevronUp,
+  ChevronDown,
+  RotateCcw,
+  Plus,
+  AlertTriangle,
+  Terminal,
+} from "lucide-react";
 import SubmissionReportModal from "./SubmissionModal";
 
 // Error Boundary Component
@@ -51,7 +41,7 @@ class ErrorBoundary extends React.Component {
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError() {
     return { hasError: true };
   }
 
@@ -92,10 +82,8 @@ import "ace-builds/src-noconflict/mode-java";
 import "ace-builds/src-noconflict/mode-rust";
 
 import "ace-builds/src-noconflict/worker-javascript";
-// autocomplete
 import "ace-builds/src-noconflict/ext-language_tools";
 
-// 🔥 WORKER FIX FOR VITE
 ace.config.set(
   "basePath",
   "https://cdn.jsdelivr.net/npm/ace-builds@1.32.3/src-noconflict/"
@@ -106,8 +94,7 @@ ace.config.set(
   "https://cdn.jsdelivr.net/npm/ace-builds@1.32.3/src-noconflict/"
 );
 
-function Compiler({ testcase, quesId, starterCodes }) {
-  // Language options
+function Compiler({ testcase, quesId, starterCodes, mobileSection = null, onMobileRun, actionsRef, onLoadingChange }) {
   const options = [
     { name: "JavaScript", value: "javascript" },
     { name: "Python", value: "python" },
@@ -115,35 +102,36 @@ function Compiler({ testcase, quesId, starterCodes }) {
     { name: "Java", value: "java" },
   ];
 
-  // Editor themes
   const aceThemes = [
-    { name: "monokai", type: "dark" },
-    { name: "dracula", type: "dark" },
-    { name: "tomorrow_night", type: "dark" },
-    { name: "twilight", type: "dark" },
-    { name: "gruvbox", type: "dark" },
-    { name: "chaos", type: "dark" },
-    { name: "github", type: "light" },
-    { name: "solarized_light", type: "light" },
-    { name: "xcode", type: "light" },
-    { name: "clouds", type: "light" },
-    { name: "terminal", type: "dark" },
+    { name: "xcode", label: "Xcode (Light)", type: "light" },
+    { name: "github", label: "GitHub (Light)", type: "light" },
+    { name: "solarized_light", label: "Solarized (Light)", type: "light" },
+    { name: "clouds", label: "Clouds (Light)", type: "light" },
+    { name: "tomorrow_night", label: "Tomorrow Night", type: "dark" },
+    { name: "dracula", label: "Dracula", type: "dark" },
+    { name: "monokai", label: "Monokai", type: "dark" },
+    { name: "twilight", label: "Twilight", type: "dark" },
+    { name: "gruvbox", label: "Gruvbox", type: "dark" },
+    { name: "chaos", label: "Chaos", type: "dark" },
+    { name: "terminal", label: "Terminal", type: "dark" },
   ];
 
-  // Test cases
   const [testcases, setTestcases] = useState(
     (testcase || []).map((tc, index) => ({ ...tc, id: index }))
   );
+  const [activeCaseIndex, setActiveCaseIndex] = useState(0);
 
   useEffect(() => {
     if (Array.isArray(testcase) && testcase.length > 0) {
       setTestcases(testcase.map((tc, index) => ({ ...tc, id: index })));
+      setActiveCaseIndex(0);
     }
   }, [testcase]);
 
   const [selectedLang, setSelectedLang] = useState('javascript');
-  const [selectedFont, setSelectedFont] = useState(18);
+  const [selectedFont, setSelectedFont] = useState(15);
   const [selectedTheme, setSelectedTheme] = useState("xcode");
+  const [themeOverridden, setThemeOverridden] = useState(false);
   const [code, setCode] = useState("");
   const [output, setOutput] = useState(null);
   const [wrapEnabled, setWrapEnabled] = useState(false);
@@ -152,17 +140,39 @@ function Compiler({ testcase, quesId, starterCodes }) {
   const [selectedTabIndex, setSelectedTabIndex] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isFullscreenConsoleOpen, setIsFullscreenConsoleOpen] = useState(false);
-  const compilerRootRef = useRef(null);
-  const [loading, setLoading] = useState(false);
-  const [isEditorLoading, setIsEditorLoading] = useState(true);
-  const fontSizes = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
+  const [consoleCollapsed, setConsoleCollapsed] = useState(false);
+  const [consoleHeight, setConsoleHeight] = useState(230);
+  const [isDraggingConsole, setIsDraggingConsole] = useState(false);
 
-  const [editorInstance, setEditorInstance] = useState(null);
-  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
+  const compilerRootRef = useRef(null);
   const containerRef = useRef(null);
   const autosaveTimerRef = useRef(null);
   const isHydratingCodeRef = useRef(false);
 
+  const [loading, setLoading] = useState(false);
+  const [isEditorLoading, setIsEditorLoading] = useState(true);
+  const fontSizes = [12, 13, 14, 15, 16, 18, 20, 22, 24];
+
+  const [editorInstance, setEditorInstance] = useState(null);
+  const [saveStatus, setSaveStatus] = useState('idle');
+
+  useEffect(() => {
+    if (onLoadingChange) onLoadingChange(loading);
+  }, [loading, onLoadingChange]);
+  // Auto-sync Ace theme with html.dark unless user manually chose one
+  useEffect(() => {
+    if (themeOverridden || typeof document === 'undefined') return;
+    const syncTheme = () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      setSelectedTheme(isDark ? 'tomorrow_night' : 'xcode');
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [themeOverridden]);
+
+  // Resize AceEditor whenever container size changes
   useEffect(() => {
     if (!containerRef.current || !editorInstance) return;
     const resizeObserver = new ResizeObserver(() => {
@@ -173,10 +183,30 @@ function Compiler({ testcase, quesId, starterCodes }) {
       }
     });
     resizeObserver.observe(containerRef.current);
-    return () => {
-      resizeObserver.disconnect();
+    return () => resizeObserver.disconnect();
+  }, [editorInstance, consoleHeight, consoleCollapsed, mobileSection]);
+
+  // Vertical drag resize for desktop console
+  useEffect(() => {
+    if (!isDraggingConsole) return;
+    const onMove = (e) => {
+      if (!compilerRootRef.current) return;
+      const rect = compilerRootRef.current.getBoundingClientRect();
+      const newH = rect.bottom - e.clientY - 52; // subtract bottom action bar
+      setConsoleHeight(Math.min(Math.max(newH, 130), Math.max(260, rect.height * 0.6)));
     };
-  }, [editorInstance]);
+    const onUp = () => setIsDraggingConsole(false);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [isDraggingConsole]);
 
   // Fullscreen open/exit handler
   const toggleFullScreen = async () => {
@@ -190,7 +220,7 @@ function Compiler({ testcase, quesId, starterCodes }) {
             await document.documentElement.requestFullscreen();
           }
         }
-      } catch (err) {
+      } catch {
         // Fallback gracefully to fixed viewport overlay
       }
     } else {
@@ -199,13 +229,12 @@ function Compiler({ testcase, quesId, starterCodes }) {
         if (document.fullscreenElement) {
           await document.exitFullscreen();
         }
-      } catch (err) {
+      } catch {
         // ignore
       }
     }
   };
 
-  // Keyboard shortcut (Escape to exit) and browser fullscreen sync
   useEffect(() => {
     const handleFullscreenChange = () => {
       if (!document.fullscreenElement && isFullScreen) {
@@ -228,7 +257,6 @@ function Compiler({ testcase, quesId, starterCodes }) {
     };
   }, [isFullScreen]);
 
-  // Lock body scroll and trigger Ace editor redraw when fullscreen toggles
   useEffect(() => {
     if (isFullScreen) {
       document.body.style.overflow = 'hidden';
@@ -254,7 +282,7 @@ function Compiler({ testcase, quesId, starterCodes }) {
   };
 
   const handleUpdate = () => {
-    if (editTest.input.trim() && editTest.output.trim()) {
+    if (editTest.input.trim()) {
       setTestcases(prev =>
         prev.map((test, i) => (i === editIndex ? editTest : test))
       );
@@ -263,29 +291,49 @@ function Compiler({ testcase, quesId, starterCodes }) {
     }
   };
 
+  const handleAddCase = () => {
+    const base = testcases[activeCaseIndex] || testcases[0] || { input: '', output: '' };
+    const next = { id: Date.now(), input: base.input || '', output: base.output || '' };
+    const nextList = [...testcases, next];
+    setTestcases(nextList);
+    setActiveCaseIndex(nextList.length - 1);
+    setEditIndex(nextList.length - 1);
+    setEditTest(next);
+  };
+
+  const handleDelete = (id) => {
+    if (testcases.length <= 1) {
+      toast.error('At least one test case is required');
+      return;
+    }
+    const nextList = testcases.filter(test => test.id !== id);
+    setTestcases(nextList);
+    setActiveCaseIndex(Math.min(activeCaseIndex, nextList.length - 1));
+    if (editIndex !== null) setEditIndex(null);
+  };
+
   const OverlayOne = () => (
     <ModalOverlay
-      bg='blackAlpha.300'
-      backdropFilter='blur(10px) hue-rotate(90deg)'
+      bg='blackAlpha.400'
+      backdropFilter='blur(6px)'
     />
   );
 
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [overlay, setOverlay] = useState(<OverlayOne />);
 
-  const handleDelete = (id) => {
-    setTestcases(prev => prev.filter(test => test.id !== id));
-  };
-
   const userId = useSelector((state) => state.login.userId);
 
   const handleRun = async () => {
     try {
       setLoading(true);
+      setConsoleCollapsed(false);
       if (isFullScreen) {
         setIsFullscreenConsoleOpen(true);
       }
       setSelectedTabIndex(1);
+      if (onMobileRun) onMobileRun();
+
       const response = await axiosInstance.post("/api/problem/run", {
         quesId: quesId,
         userId: userId,
@@ -357,6 +405,12 @@ function Compiler({ testcase, quesId, starterCodes }) {
   };
 
   useEffect(() => {
+    if (actionsRef) {
+      actionsRef.current = { run: handleRun, submit: handleSubmit };
+    }
+  });
+
+  useEffect(() => {
     if (!quesId) return;
 
     const langKey = (selectedLang || 'javascript').toLowerCase();
@@ -364,7 +418,6 @@ function Compiler({ testcase, quesId, starterCodes }) {
     let isCancelled = false;
     isHydratingCodeRef.current = true;
 
-    // 1. Check localStorage draft immediately (0ms)
     let localDraft = null;
     try {
       const raw = localStorage.getItem(draftKey);
@@ -375,7 +428,7 @@ function Compiler({ testcase, quesId, starterCodes }) {
         }
       }
     } catch {
-      // ignore corrupted local draft
+      // ignore
     }
 
     const starterFallback = starterCodes?.[langKey] || null;
@@ -389,7 +442,6 @@ function Compiler({ testcase, quesId, starterCodes }) {
       setIsEditorLoading(false);
     }
 
-    // 2. Sync with cloud saved code (if logged in) and/or fetch starter code
     const loadSavedOrStarter = async () => {
       if (!localDraft && !starterFallback) {
         setIsEditorLoading(true);
@@ -409,7 +461,7 @@ function Compiler({ testcase, quesId, starterCodes }) {
               try {
                 localStorage.setItem(draftKey, JSON.stringify({ code: cloudCode, updatedAt: cloudTime || Date.now() }));
               } catch {
-                // ignore storage quota errors
+                // ignore
               }
               isHydratingCodeRef.current = false;
               setIsEditorLoading(false);
@@ -448,7 +500,6 @@ function Compiler({ testcase, quesId, starterCodes }) {
     };
   }, [quesId, selectedLang, starterCodes, userId]);
 
-  // Listen for submission restore events from Submission tab
   useEffect(() => {
     const handleLoadSubmissionCode = (e) => {
       const { quesId: targetQuesId, language, sourceCode } = e.detail || {};
@@ -495,7 +546,7 @@ function Compiler({ testcase, quesId, starterCodes }) {
     try {
       localStorage.setItem(draftKey, JSON.stringify({ code: newValue, updatedAt: Date.now() }));
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
 
     if (userId) {
@@ -529,551 +580,599 @@ function Compiler({ testcase, quesId, starterCodes }) {
     toast.success('Reset to starter code');
   };
 
-  const confettiColors = useColorModeValue(
-    ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'],
-    ['#ff8a80', '#ff80ab', '#ea80fc', '#b388ff', '#8c9eff', '#82b1ff', '#80d8ff', '#84ffff', '#a7ffeb', '#b9f6ca', '#ccff90', '#f4ff81', '#ffff8d', '#ffe57f', '#ffd180', '#ff9e80']
-  );
-
-  // Helper function to check if any test case has an error
-  const hasAnyError = (output) => {
-    if (!output) return false;
-    if (output.error) return true;
-    if (output.testResults) {
-      return output.testResults.some(test => test.error);
-    }
+  const hasAnyError = (out) => {
+    if (!out) return false;
+    if (out.error) return true;
+    if (out.testResults) return out.testResults.some(test => test.error);
     return false;
   };
 
-  // Helper function to get the first error from test results
-  const getFirstError = (output) => {
-    if (output.error) return output.error;
-    if (output.testResults) {
-      const failedTest = output.testResults.find(test => test.error);
+  const getFirstError = (out) => {
+    if (out?.error) return out.error;
+    if (out?.testResults) {
+      const failedTest = out.testResults.find(test => test.error);
       return failedTest?.error || null;
     }
     return null;
   };
 
-  // Output Panel Component with Tab Switcher & Clean Scrolling
-  const renderOutputPanel = (isDrawer = false) => (
-    <Tabs index={selectedTabIndex} onChange={(index) => setSelectedTabIndex(index)}>
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700">
-        <TabList className="flex border-b-0">
-          <Tab
-            _selected={{
-              color: 'amber.600',
-              borderBottom: '2px solid',
-              borderColor: 'amber.600'
-            }}
-            className="flex items-center gap-1.5 py-2 px-3 text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
-          >
-            <GrTest /> Test Cases
-          </Tab>
-          <Tab
-            _selected={{
-              color: 'amber.600',
-              borderBottom: '2px solid',
-              borderColor: 'amber.600'
-            }}
-            className="flex items-center gap-1.5 py-2 px-3 text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
-          >
-            <HiOutlineCode /> Results
-          </Tab>
-        </TabList>
-        {isDrawer && (
-          <button
-            type="button"
-            onClick={() => setIsFullscreenConsoleOpen(false)}
-            className="text-xs px-2.5 py-1 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 rounded cursor-pointer transition-colors"
-            title="Minimize console"
-          >
-            ✕ Close
-          </button>
-        )}
+  const getVerdictInfo = (out) => {
+    if (!out) return null;
+    if (out.isFullyPassed) {
+      return { label: 'Accepted', tone: 'emerald', Icon: CheckCircle2 };
+    }
+    const errText = String(getFirstError(out) || '');
+    if (/time limit exceeded|timeout/i.test(errText)) {
+      return { label: 'Time Limit Exceeded', tone: 'amber', Icon: Clock };
+    }
+    if (/compil/i.test(errText)) {
+      return { label: 'Compilation Error', tone: 'rose', Icon: AlertTriangle };
+    }
+    if (hasAnyError(out)) {
+      return { label: 'Runtime Error', tone: 'rose', Icon: AlertTriangle };
+    }
+    return { label: 'Wrong Answer', tone: 'rose', Icon: XCircle };
+  };
+
+  const activeCase = testcases[activeCaseIndex] || testcases[0];
+
+  const renderTestCasesContent = () => (
+    <div className="space-y-3">
+      {/* Case selector pills */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {testcases.map((tc, idx) => {
+          const isActive = idx === activeCaseIndex;
+          return (
+            <button
+              key={tc.id ?? idx}
+              type="button"
+              onClick={() => {
+                setActiveCaseIndex(idx);
+                setEditIndex(null);
+              }}
+              className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-700'
+              }`}
+            >
+              Case {idx + 1}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={handleAddCase}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-800 border border-dashed border-slate-300 dark:border-gray-700 cursor-pointer"
+          title="Add custom test case"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Add</span>
+        </button>
       </div>
 
-      <TabPanels>
-        {/* Test Cases Tab */}
-        <TabPanel className="p-2">
-          <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar" style={{
-            overflowY: 'auto', scrollbarWidth: 'none', msOverflowStyle: 'none'
-          }}>
-            <AnimatePresence>
-              {testcases.map((test, index) => (
-                <motion.div
-                  key={test.id}
-                  initial={{ opacity: 0, scale: 0.8, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.8, y: -10 }}
-                  transition={{ duration: 0.3 }}
-                  className="flex-shrink-0 w-[82vw] max-w-xs sm:w-64 bg-zinc-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3 shadow-md"
+      {activeCase && (
+        <div className="rounded-lg border border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-gray-900 p-3">
+          {editIndex === activeCaseIndex ? (
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Input
+                </label>
+                <textarea
+                  rows={2}
+                  value={editTest.input}
+                  onChange={(e) => setEditTest({ ...editTest, input: e.target.value })}
+                  className="w-full p-2 rounded-md border border-slate-300 dark:border-gray-700 bg-white dark:bg-gray-950 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Expected Output
+                </label>
+                <textarea
+                  rows={2}
+                  value={editTest.output}
+                  onChange={(e) => setEditTest({ ...editTest, output: e.target.value })}
+                  className="w-full p-2 rounded-md border border-slate-300 dark:border-gray-700 bg-white dark:bg-gray-950 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditIndex(null)}
+                  className="px-3 py-1 text-xs font-medium bg-slate-200 dark:bg-gray-800 text-slate-700 dark:text-slate-300 rounded-md cursor-pointer"
                 >
-                  {editIndex === index ? (
-                    <div className="space-y-2">
-                      <input
-                        type="text"
-                        value={editTest.input}
-                        placeholder="Input"
-                        onChange={(e) => setEditTest({ ...editTest, input: e.target.value })}
-                        className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs sm:text-sm"
-                      />
-                      <input
-                        type="text"
-                        value={editTest.output}
-                        placeholder="Output"
-                        onChange={(e) => setEditTest({ ...editTest, output: e.target.value })}
-                        className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs sm:text-sm"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditIndex(null)}
-                          className="px-3 py-1 text-sm bg-gray-200 dark:bg-gray-700 rounded cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleUpdate}
-                          className="px-3 py-1 text-sm bg-amber-500 hover:bg-amber-600 text-white rounded flex items-center gap-1 cursor-pointer"
-                        >
-                          <FiSave size={14} /> Save
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <h4 className="font-medium text-gray-800 dark:text-gray-200 text-xs">Input:</h4>
-                          <p className="text-gray-600 dark:text-gray-400 text-xs font-mono break-all">{test.input}</p>
-                        </div>
-                        <div className="flex gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(index)}
-                            className="p-1 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
-                            aria-label="Edit test case"
-                          >
-                            <GrFormEdit size={18} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(test.id)}
-                            className="p-1 text-gray-500 hover:text-red-500 cursor-pointer"
-                            aria-label="Delete test case"
-                          >
-                            <MdDelete size={18} />
-                          </button>
-                        </div>
-                      </div>
-                      <h4 className="font-medium text-gray-800 dark:text-gray-200 text-xs">Output:</h4>
-                      <p className="text-gray-600 dark:text-gray-400 text-xs font-mono break-all">{test.output}</p>
-                    </div>
-                  )}
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        </TabPanel>
-
-        {/* Results Tab */}
-        <TabPanel>
-          <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-xl p-3 sm:p-5 min-h-32 shadow-xs border border-gray-200 dark:border-gray-700">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center h-32 space-y-3 text-amber-600 dark:text-amber-400">
-                <div className="relative">
-                  <Spinner size="lg" />
-                </div>
-                <p className="text-sm font-medium text-center">Executing your code, please wait...</p>
-                <div className="w-full bg-gray-200 rounded-full h-1.5 dark:bg-gray-700 max-w-xs">
-                  <div
-                    className="bg-amber-600 h-1.5 rounded-full transition-all duration-300 animate-pulse"
-                    style={{ width: `70%` }}
-                  ></div>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUpdate}
+                  className="px-3 py-1 text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white rounded-md inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <FiSave size={12} /> Save
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Input
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(activeCaseIndex)}
+                    className="p-1 text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 cursor-pointer rounded"
+                    title="Edit test case"
+                  >
+                    <GrFormEdit size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(activeCase.id)}
+                    className="p-1 text-slate-500 hover:text-rose-500 dark:text-slate-400 cursor-pointer rounded"
+                    title="Delete test case"
+                  >
+                    <MdDelete size={15} />
+                  </button>
                 </div>
               </div>
-            ) : output ? (
-              <div className="space-y-4">
-                {/* Status Badge */}
-                <div
-                  className={`flex items-center gap-3 px-4 py-2 rounded-full text-sm font-semibold w-fit transition-colors duration-300
-                    ${output.isFullyPassed
-                      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 shadow-sm'
-                      : hasAnyError(output) ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 shadow-sm'
-                        : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 shadow-sm'
-                    }`}
-                >
-                  {output.isFullyPassed ? (
-                    <>
-                      <CheckCircleIcon className="h-5 w-5" />
-                      Accepted
-                    </>
-                  ) : hasAnyError(output) ? (
-                    <>
-                      <XCircleIcon className="h-5 w-5" />
-                      Error
-                    </>
-                  ) : (
-                    <>
-                      <XCircleIcon className="h-5 w-5" />
-                      Wrong Answer
-                    </>
-                  )}
-                </div>
+              <pre className="text-xs font-mono whitespace-pre-wrap break-words bg-white dark:bg-gray-950 border border-slate-200 dark:border-gray-800 rounded-md p-2.5 text-slate-800 dark:text-slate-200">
+                {activeCase.input || '—'}
+              </pre>
+              <div>
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Expected Output
+                </span>
+                <pre className="text-xs font-mono whitespace-pre-wrap break-words bg-white dark:bg-gray-950 border border-slate-200 dark:border-gray-800 rounded-md p-2.5 text-slate-800 dark:text-slate-200">
+                  {activeCase.output || '—'}
+                </pre>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 
-                {/* Error Display Section - Only show if there's an error */}
-                {hasAnyError(output) && (
-                  <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800/50">
-                    <div className="flex items-start gap-3">
-                      <div className="flex-shrink-0 mt-0.5">
-                        <svg className="h-5 w-5 text-yellow-600 dark:text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                        </svg>
+  const renderResultsContent = () => {
+    if (loading) {
+      return (
+        <div className="flex flex-col items-center justify-center py-8 space-y-3 text-amber-600 dark:text-amber-400">
+          <Spinner size="md" />
+          <p className="text-xs sm:text-sm font-medium">Executing test cases...</p>
+        </div>
+      );
+    }
+
+    if (!output) {
+      return (
+        <div className="flex flex-col items-center justify-center py-8 text-slate-500 dark:text-slate-400 space-y-2">
+          <Terminal className="w-6 h-6 text-amber-500/80" />
+          <p className="text-xs sm:text-sm">Run your code to inspect output and test results.</p>
+        </div>
+      );
+    }
+
+    const verdict = getVerdictInfo(output);
+    const VerdictIcon = verdict?.Icon || XCircle;
+    const badgeClasses =
+      verdict?.tone === 'emerald'
+        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+        : verdict?.tone === 'amber'
+          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30';
+
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold ${badgeClasses}`}>
+            <VerdictIcon className="w-4 h-4" />
+            <span>{verdict?.label}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+            {!hasAnyError(output) && (
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {output.passedTestCases || 0} / {output.totalTestCases || 0} passed
+              </span>
+            )}
+            {output.totalExecutionTime !== undefined && output.totalExecutionTime !== null && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" />
+                {output.totalExecutionTime} ms
+              </span>
+            )}
+            {output.memoryUsage && (
+              <span className="inline-flex items-center gap-1">
+                <Cpu className="w-3.5 h-3.5" />
+                {output.memoryUsage} MB
+              </span>
+            )}
+          </div>
+        </div>
+
+        {hasAnyError(output) ? (
+          <div className="p-3 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30">
+            <p className="text-xs font-semibold text-rose-700 dark:text-rose-300 mb-1.5">
+              {verdict?.label}
+            </p>
+            <pre className="text-xs font-mono whitespace-pre-wrap break-words text-rose-800 dark:text-rose-200">
+              {getFirstError(output)}
+            </pre>
+          </div>
+        ) : (
+          <>
+            {output.testResults && output.testResults.some(test => !test.isPassed) && (
+              <div className="space-y-2.5">
+                {output.testResults.filter(test => !test.isPassed).map((test, index) => (
+                  <div
+                    key={index}
+                    className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/20 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-rose-700 dark:text-rose-300">
+                        Failed Case #{index + 1}
+                      </span>
+                      {test.executionTime !== undefined && (
+                        <span className="text-rose-600 dark:text-rose-400">{test.executionTime} ms</span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Input</span>
+                      <pre className="text-xs font-mono bg-white dark:bg-gray-950 p-2 rounded border border-slate-200 dark:border-gray-800 whitespace-pre-wrap break-words">
+                        {typeof test.input === 'object' ? JSON.stringify(test.input, null, 2) : test.input}
+                      </pre>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <span className="block text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-0.5">Expected</span>
+                        <pre className="text-xs font-mono bg-white dark:bg-gray-950 p-2 rounded border border-emerald-200 dark:border-emerald-900/50 whitespace-pre-wrap break-words text-emerald-800 dark:text-emerald-200">
+                          {typeof test.output === 'object' ? JSON.stringify(test.output, null, 2) : test.output}
+                        </pre>
                       </div>
-                      <div className="flex-1">
-                        <h4 className="text-sm font-semibold text-yellow-800 dark:text-yellow-300 mb-2">Compilation/Runtime Error</h4>
-                        <pre className="text-xs bg-yellow-100 dark:bg-yellow-900/30 p-3 rounded overflow-x-auto whitespace-pre-wrap break-words text-yellow-800 dark:text-yellow-200 font-mono">
-                          {getFirstError(output)}
+                      <div>
+                        <span className="block text-[11px] font-semibold text-rose-700 dark:text-rose-400 mb-0.5">Your Output</span>
+                        <pre className="text-xs font-mono bg-white dark:bg-gray-950 p-2 rounded border border-rose-200 dark:border-rose-900/50 whitespace-pre-wrap break-words text-rose-800 dark:text-rose-200">
+                          {typeof test.actualOutput === 'object' ? JSON.stringify(test.actualOutput, null, 2) : test.actualOutput || 'No output'}
                         </pre>
                       </div>
                     </div>
                   </div>
-                )}
-
-                {/* Testcase Summary - Only show if no error */}
-                {!hasAnyError(output) && (
-                  <>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                      <span className="font-medium text-base bg-gray-200 dark:bg-gray-700 px-3 py-1 rounded-md w-fit">
-                        {output.passedTestCases || 0} / {output.totalTestCases || 0}
-                      </span>
-                      <span>test cases passed</span>
-                    </div>
-
-                    {/* Execution Metrics */}
-                    {(output.totalExecutionTime || output.memoryUsage) && (
-                      <div className="flex flex-wrap gap-4 text-xs text-gray-600 dark:text-gray-400">
-                        {output.totalExecutionTime && (
-                          <div className="flex items-center gap-1">
-                            <ClockIcon className="h-4 w-4" />
-                            <span>Time: {output.totalExecutionTime}ms</span>
-                          </div>
-                        )}
-                        {output.memoryUsage && (
-                          <div className="flex items-center gap-1">
-                            <CpuIcon className="h-4 w-4" />
-                            <span>Memory: {output.memoryUsage}MB</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Test Case Details - Failed Cases */}
-                    {output.testResults && output.testResults.some(test => !test.isPassed) && (
-                      <div className="space-y-3 mt-4">
-                        <h4 className="font-medium text-gray-700 dark:text-gray-300 text-sm">Failed Test Cases:</h4>
-                        <div className="space-y-3 max-h-96 overflow-y-auto no-scrollbar pr-2">
-                          {output.testResults.filter(test => !test.isPassed).map((test, index) => (
-                            <div key={index} className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-800/50">
-                              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-3">
-                                <span className="font-medium text-red-700 dark:text-red-300 text-sm">
-                                  Test Case #{index + 1} - Failed
-                                </span>
-                                {test.executionTime && (
-                                  <span className="text-xs text-red-600 dark:text-red-400">
-                                    {(test.executionTime).toFixed(1)}s
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Input */}
-                              <div className="mb-3">
-                                <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Input</div>
-                                <pre className="text-sm bg-white dark:bg-gray-800 p-3 rounded border border-gray-200 dark:border-gray-700 overflow-x-auto whitespace-pre-wrap break-words">
-                                  {typeof test.input === 'object' ? JSON.stringify(test.input, null, 2) : test.input}
-                                </pre>
-                              </div>
-
-                              {/* Expected Output */}
-                              <div className="mb-3">
-                                <div className="text-xs font-semibold text-green-700 dark:text-green-300 mb-1">Expected Output</div>
-                                <pre className="text-sm bg-green-50 dark:bg-green-900/20 p-3 rounded border border-green-200 dark:border-green-800/50 overflow-x-auto whitespace-pre-wrap break-words text-green-800 dark:text-green-200">
-                                  {typeof test.output === 'object' ? JSON.stringify(test.output, null, 2) : test.output}
-                                </pre>
-                              </div>
-
-                              {/* Actual Output */}
-                              <div>
-                                <div className="text-xs font-semibold text-red-700 dark:text-red-300 mb-1"> Your Output:</div>
-                                <pre className="text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded border border-red-200 dark:border-red-800/50 overflow-x-auto whitespace-pre-wrap break-words text-red-800 dark:text-red-200">
-                                  {typeof test.actualOutput === 'object' ? JSON.stringify(test.actualOutput, null, 2) : test.actualOutput || 'No output'}
-                                </pre>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Success Message */}
-                    {output.isFullyPassed && (
-                      <div className="flex items-center gap-3 mt-4 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800/50">
-                        <CheckCircleIcon className="h-6 w-6 text-green-600 dark:text-green-400 flex-shrink-0" />
-                        <div>
-                          <p className="text-sm font-semibold text-green-800 dark:text-green-300">
-                            🎉 Congratulations! All test cases passed successfully.
-                          </p>
-                          {output.totalExecutionTime && (
-                            <p className="text-xs text-green-600 dark:text-green-400 mt-1">
-                              Total execution time: {output.totalExecutionTime}ms
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-24 text-gray-500 dark:text-gray-400 italic space-y-2">
-                <PlayIcon className="h-6 w-6 text-amber-400" />
-                <p className="text-center">Run your code to see results</p>
+                ))}
               </div>
             )}
-          </div>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+
+            {output.isFullyPassed && (
+              <div className="flex items-center gap-2.5 p-3 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>All sample test cases passed. Ready to submit!</span>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const renderConsoleHeader = (isDrawer = false) => (
+    <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-gray-900 shrink-0">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedTabIndex(0);
+            setConsoleCollapsed(false);
+          }}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+            selectedTabIndex === 0
+              ? 'bg-white dark:bg-gray-950 text-amber-600 dark:text-amber-400 shadow-2xs border border-slate-200 dark:border-gray-800'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <GrTest className="w-3.5 h-3.5" />
+          <span>Test Cases</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedTabIndex(1);
+            setConsoleCollapsed(false);
+          }}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+            selectedTabIndex === 1
+              ? 'bg-white dark:bg-gray-950 text-amber-600 dark:text-amber-400 shadow-2xs border border-slate-200 dark:border-gray-800'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <HiOutlineCode className="w-3.5 h-3.5" />
+          <span>Results</span>
+          {output && (
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                output.isFullyPassed ? 'bg-emerald-500' : 'bg-rose-500'
+              }`}
+            />
+          )}
+        </button>
+      </div>
+
+      {isDrawer ? (
+        <button
+          type="button"
+          onClick={() => setIsFullscreenConsoleOpen(false)}
+          className="text-xs px-2 py-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white rounded cursor-pointer"
+        >
+          ✕ Close
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConsoleCollapsed(!consoleCollapsed)}
+          className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white rounded cursor-pointer"
+          title={consoleCollapsed ? 'Expand console' : 'Collapse console'}
+        >
+          {consoleCollapsed ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+      )}
+    </div>
   );
+
+  // Mobile/Tablet dedicated section rendering (when Practice passes mobileSection)
+  const isMobileSectionMode = Boolean(mobileSection) && !isFullScreen;
+  const showEditorPane = !isMobileSectionMode || mobileSection === 'code';
+  const showTestcasesOnly = isMobileSectionMode && mobileSection === 'testcases';
+  const showResultsOnly = isMobileSectionMode && mobileSection === 'results';
 
   return (
     <>
       <div
         ref={compilerRootRef}
-        className={`flex flex-col w-full bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded-lg ${
+        className={`flex flex-col w-full bg-white dark:bg-gray-950 text-slate-800 dark:text-slate-100 ${
           isFullScreen
-            ? "fixed inset-0 z-50 w-screen h-screen rounded-none border-none overflow-hidden m-0 p-0"
-            : "overflow-hidden"
+            ? "fixed inset-0 z-50 w-screen h-screen rounded-none border-none overflow-hidden"
+            : "h-full overflow-hidden"
         }`}
       >
-        {/* Editor Header */}
-        <div className="flex flex-wrap justify-between items-center px-3 py-2 bg-gray-100 dark:bg-gray-800 gap-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <HiOutlineCode size={22} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
-
-            {/* Language Selector */}
-            <select
-              value={selectedLang}
-              onChange={(e) => setSelectedLang(e.target.value)}
-              className="py-1 px-2.5 text-xs sm:text-sm font-medium rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
-            >
-              {options.map((option) => (
-                <option
-                  key={option.value}
-                  value={option.value}
-                  className="bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200"
-                >
-                  {option.name}
-                </option>
-              ))}
-            </select>
-
-            {/* Theme Selector */}
-            <select
-              value={selectedTheme}
-              onChange={(e) => setSelectedTheme(e.target.value)}
-              className={`py-1 px-2 text-xs rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer ${
-                isFullScreen ? 'block' : 'hidden sm:block'
-              }`}
-            >
-              {aceThemes.map((t) => (
-                <option
-                  key={t.name}
-                  value={t.name}
-                  className="bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200"
-                >
-                  {t.name}
-                </option>
-              ))}
-            </select>
-
-            {/* Font Size Selector */}
-            <select
-              value={selectedFont}
-              onChange={(e) => setSelectedFont(Number(e.target.value))}
-              className={`py-1 px-2 text-xs rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer ${
-                isFullScreen ? 'block' : 'hidden md:block'
-              }`}
-            >
-              {fontSizes.map((size) => (
-                <option
-                  key={size}
-                  value={size}
-                  className="bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200"
-                >
-                  {size}px
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Autosave Status Indicator */}
-            {saveStatus !== 'idle' && (
-              <span
-                className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold ${
-                  saveStatus === 'saving'
-                    ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40'
-                    : saveStatus === 'error'
-                      ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40'
-                      : 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
-                }`}
-                title="Code is automatically saved locally and to your account"
+        {/* Editor Toolbar */}
+        {showEditorPane && (
+          <div className="flex flex-wrap justify-between items-center px-3 py-1.5 bg-slate-50 dark:bg-gray-900 gap-2 border-b border-slate-200 dark:border-gray-800 shrink-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={selectedLang}
+                onChange={(e) => setSelectedLang(e.target.value)}
+                aria-label="Select programming language"
+                className="py-1 px-2.5 text-xs font-semibold rounded-md bg-white dark:bg-gray-950 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
               >
-                {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Local Draft' : 'Saved'}
-              </span>
-            )}
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
 
-            {/* Reset to Starter Code */}
-            <button
-              type="button"
-              onClick={handleResetToStarter}
-              className="p-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-xs text-gray-700 dark:text-gray-300 cursor-pointer"
-              title="Reset to starter code"
-            >
-              Reset
-            </button>
-
-            {/* Word Wrap Toggle */}
-            <button
-              type="button"
-              onClick={() => setWrapEnabled(!wrapEnabled)}
-              className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-colors cursor-pointer ${
-                wrapEnabled
-                  ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-                  : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50'
-              }`}
-              title={wrapEnabled ? "Wrap enabled" : "Wrap disabled"}
-              aria-label="Toggle word wrap"
-            >
-              <CgFormatLeft size={18} />
-              <span className="hidden sm:inline">Wrap</span>
-            </button>
-
-            {/* Fullscreen Toggle */}
-            <button
-              type="button"
-              onClick={toggleFullScreen}
-              className={`p-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-colors cursor-pointer ${
-                isFullScreen
-                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-xs'
-                  : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300'
-              }`}
-              title={isFullScreen ? "Exit fullscreen (Esc)" : "Open editor in fullscreen"}
-              aria-label={isFullScreen ? "Exit fullscreen" : "Enter fullscreen"}
-            >
-              {isFullScreen ? (
-                <>
-                  <LuMinimize2 size={18} />
-                  <span className="hidden sm:inline font-medium">Exit Fullscreen</span>
-                  <kbd className="hidden md:inline text-[10px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-mono">Esc</kbd>
-                </>
-              ) : (
-                <>
-                  <LuFullscreen size={18} />
-                  <span className="hidden sm:inline">Fullscreen</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Code Editor */}
-        <div className="flex-1 w-full min-h-0 overflow-hidden relative" ref={containerRef}>
-          <ErrorBoundary>
-            {isEditorLoading ? (
-              <div className="flex items-center justify-center h-64">
-                <Spinner size="lg" className="text-amber-500" />
-              </div>
-            ) : (
-              <AceEditor
-                onLoad={(editor) => setEditorInstance(editor)}
-                mode={selectedLang === "cpp" ? "c_cpp" : selectedLang}
-                theme={selectedTheme || "monokai"}
-                value={code || ""}
-                onChange={handleCodeChange}
-                fontSize={selectedFont}
-                width="100%"
-                height={isFullScreen ? "100%" : "min(52vh, 460px)"}
-                wrapEnabled={wrapEnabled}
-                setOptions={{
-                  enableBasicAutocompletion: true,
-                  enableLiveAutocompletion: true,
-                  enableSnippets: true,
-                  highlightActiveLine: true,
-                  highlightGutterLine: true,
-                  tabSize: 4,
-                  useSoftTabs: true,
-                  showPrintMargin: false,
+              <select
+                value={selectedTheme}
+                onChange={(e) => {
+                  setThemeOverridden(true);
+                  setSelectedTheme(e.target.value);
                 }}
-              />
-            )}
-          </ErrorBoundary>
-        </div>
+                aria-label="Select editor theme"
+                className={`py-1 px-2 text-xs rounded-md bg-white dark:bg-gray-950 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer ${
+                  isFullScreen ? 'block' : 'hidden sm:block'
+                }`}
+              >
+                {aceThemes.map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
 
-        {/* Fullscreen Docked Console Drawer */}
-        {isFullScreen && isFullscreenConsoleOpen && (
-          <div className="h-64 sm:h-72 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 sm:p-4 overflow-y-auto no-scrollbar flex-shrink-0">
-            {renderOutputPanel(true)}
+              <select
+                value={selectedFont}
+                onChange={(e) => setSelectedFont(Number(e.target.value))}
+                aria-label="Select editor font size"
+                className={`py-1 px-2 text-xs rounded-md bg-white dark:bg-gray-950 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer ${
+                  isFullScreen ? 'block' : 'hidden md:block'
+                }`}
+              >
+                {fontSizes.map((size) => (
+                  <option key={size} value={size}>
+                    {size}px
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {saveStatus !== 'idle' && (
+                <span
+                  className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${
+                    saveStatus === 'saving'
+                      ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10'
+                      : saveStatus === 'error'
+                        ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10'
+                        : 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                  }`}
+                >
+                  {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Local Draft' : 'Saved'}
+                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={handleResetToStarter}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 dark:border-gray-700 bg-white dark:bg-gray-950 hover:bg-slate-100 dark:hover:bg-gray-800 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+                title="Reset to starter code"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWrapEnabled(!wrapEnabled)}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                  wrapEnabled
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/50'
+                    : 'bg-white dark:bg-gray-950 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-gray-700 hover:bg-slate-100 dark:hover:bg-gray-800'
+                }`}
+                title={wrapEnabled ? "Word wrap enabled" : "Word wrap disabled"}
+              >
+                <CgFormatLeft size={15} />
+                <span className="hidden sm:inline">Wrap</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullScreen}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                  isFullScreen
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
+                    : 'border-slate-300 dark:border-gray-700 bg-white dark:bg-gray-950 hover:bg-slate-100 dark:hover:bg-gray-800 text-slate-700 dark:text-slate-300'
+                }`}
+                title={isFullScreen ? "Exit fullscreen (Esc)" : "Fullscreen editor"}
+              >
+                {isFullScreen ? <LuMinimize2 size={15} /> : <LuFullscreen size={15} />}
+                <span className="hidden md:inline">{isFullScreen ? 'Exit' : 'Fullscreen'}</span>
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Action Buttons - Fully Responsive for Mobile & Desktop */}
-        <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-4 p-2.5 sm:p-3 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
-          {isFullScreen && (
-            <button
-              type="button"
-              onClick={() => setIsFullscreenConsoleOpen(!isFullscreenConsoleOpen)}
-              className="mr-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
-            >
-              <span>Console & Tests</span>
-              {isFullscreenConsoleOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-            </button>
-          )}
+        {/* Code Editor Surface */}
+        {showEditorPane && (
+          <div className="flex-1 w-full min-h-[260px] overflow-hidden relative" ref={containerRef}>
+            <ErrorBoundary>
+              {isEditorLoading ? (
+                <div className="flex items-center justify-center h-full min-h-[260px]">
+                  <Spinner size="md" className="text-amber-500" />
+                </div>
+              ) : (
+                <AceEditor
+                  onLoad={(editor) => setEditorInstance(editor)}
+                  mode={selectedLang === "cpp" ? "c_cpp" : selectedLang}
+                  theme={selectedTheme || "xcode"}
+                  value={code || ""}
+                  onChange={handleCodeChange}
+                  fontSize={selectedFont}
+                  width="100%"
+                  height="100%"
+                  wrapEnabled={wrapEnabled}
+                  style={{
+                    fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                  }}
+                  setOptions={{
+                    enableBasicAutocompletion: true,
+                    enableLiveAutocompletion: true,
+                    enableSnippets: true,
+                    highlightActiveLine: true,
+                    highlightGutterLine: true,
+                    tabSize: 4,
+                    useSoftTabs: true,
+                    showPrintMargin: false,
+                  }}
+                />
+              )}
+            </ErrorBoundary>
+          </div>
+        )}
 
-          <button
-            type="button"
-            onClick={handleRun}
-            disabled={loading}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer ${
-              loading
-                ? 'bg-gray-400 text-white cursor-not-allowed'
-                : 'bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white'
-            }`}
-          >
-            <PlayIcon className="h-4 w-4 fill-current" />
-            <span>{loading ? "Running..." : "Run Code"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={loading}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer ${
-              loading
-                ? 'bg-gray-400 text-white cursor-not-allowed'
-                : 'bg-amber-500 hover:bg-amber-600 active:scale-98 text-white'
-            }`}
-          >
-            <CheckCircleIcon className="h-4 w-4" />
-            <span>{loading ? "Submitting..." : "Submit Solution"}</span>
-          </button>
-        </div>
+        {/* Mobile Dedicated Testcases / Results Views */}
+        {showTestcasesOnly && (
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+            {renderTestCasesContent()}
+          </div>
+        )}
+        {showResultsOnly && (
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+            {renderResultsContent()}
+          </div>
+        )}
 
-        {/* Output Panel for Standard (non-fullscreen) View */}
-        {!isFullScreen && (
-          <div className="bg-white dark:bg-gray-900 p-4">
-            {renderOutputPanel(false)}
+        {/* Desktop Resizable Console (Test Cases + Results) */}
+        {!isMobileSectionMode && !isFullScreen && (
+          <div className="shrink-0 flex flex-col border-t border-slate-200 dark:border-gray-800">
+            {!consoleCollapsed && (
+              <div
+                onMouseDown={() => setIsDraggingConsole(true)}
+                className={`h-1.5 w-full cursor-row-resize bg-slate-100 dark:bg-gray-900 hover:bg-amber-500/70 transition-colors flex items-center justify-center ${
+                  isDraggingConsole ? 'bg-amber-500' : ''
+                }`}
+                title="Drag to resize console"
+              >
+                <div className="w-8 h-0.5 rounded-full bg-slate-300 dark:bg-gray-600" />
+              </div>
+            )}
+            {renderConsoleHeader(false)}
+            {!consoleCollapsed && (
+              <div
+                style={{ height: `${consoleHeight}px` }}
+                className="overflow-y-auto p-3 bg-white dark:bg-gray-950"
+              >
+                {selectedTabIndex === 0 ? renderTestCasesContent() : renderResultsContent()}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Fullscreen Docked Console Drawer */}
+        {isFullScreen && isFullscreenConsoleOpen && (
+          <div className="h-64 sm:h-72 border-t border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-950 flex flex-col shrink-0">
+            {renderConsoleHeader(true)}
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+              {selectedTabIndex === 0 ? renderTestCasesContent() : renderResultsContent()}
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Action Bar (shown in Fullscreen or standalone usage; standard workspace uses center-top bar) */}
+        {(isFullScreen || !actionsRef) && (
+          <div className="flex items-center justify-between gap-2.5 px-3 py-2 bg-slate-50 dark:bg-gray-900 border-t border-slate-200 dark:border-gray-800 shrink-0">
+            <div className="flex items-center gap-2">
+              {isFullScreen && (
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreenConsoleOpen(!isFullscreenConsoleOpen)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white dark:bg-gray-950 border border-slate-300 dark:border-gray-700 hover:bg-slate-100 dark:hover:bg-gray-800 text-slate-700 dark:text-gray-200 cursor-pointer"
+                >
+                  <span>Console &amp; Tests</span>
+                  {isFullscreenConsoleOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+              <button
+                type="button"
+                onClick={handleRun}
+                disabled={loading}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-all cursor-pointer ${
+                  loading
+                    ? 'bg-slate-200 dark:bg-gray-800 text-slate-400 border-transparent cursor-not-allowed'
+                    : 'bg-white dark:bg-gray-950 hover:bg-slate-100 dark:hover:bg-gray-800 text-slate-800 dark:text-gray-100 border-slate-300 dark:border-gray-700'
+                }`}
+              >
+                <Play className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 fill-current" />
+                <span>{loading ? "Running..." : "Run"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={loading}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg shadow-xs transition-all cursor-pointer ${
+                  loading
+                    ? 'bg-amber-400/60 text-white cursor-not-allowed'
+                    : 'bg-amber-500 hover:bg-amber-600 text-white'
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{loading ? "Submitting..." : "Submit"}</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

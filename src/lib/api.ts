@@ -1,7 +1,7 @@
 const BACKEND_INTERNAL_URL =
   process.env.BACKEND_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:3000';
+  'http://localhost:3012';
 
 export async function serverFetch<T = any>(
   endpoint: string,

@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
     cpus: 1,
   },
   async rewrites() {
-    const backendUrl = process.env.BACKEND_URL || "http://localhost:3000";
+    const backendUrl = process.env.BACKEND_URL || "http://localhost:3012";
     return [
       {
         source: "/api/:path*",

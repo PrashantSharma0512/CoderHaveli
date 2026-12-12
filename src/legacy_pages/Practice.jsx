@@ -1,6 +1,8 @@
 'use client';
 
-import React, { Fragment, useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Compiler from '../components/Compiler/Compiler';
 import {
   Accordion,
@@ -8,7 +10,6 @@ import {
   AccordionIcon,
   AccordionItem,
   AccordionPanel,
-  Box,
   Tab,
   TabList,
   TabPanel,
@@ -24,83 +25,76 @@ import { TfiCommentAlt } from "react-icons/tfi";
 import { HiOutlineLightBulb, HiOutlineCode } from "react-icons/hi";
 import { FiCheckCircle } from "react-icons/fi";
 import { RiLightbulbLine } from "react-icons/ri";
-import { IoIosArrowRoundBack } from "react-icons/io";
-import { useDispatch, useSelector } from 'react-redux';
-import CodeDisplay from '../components/utils/CodeDisplay';
+import { useSelector } from 'react-redux';
 import Submission from '../components/utils/Submission';
 import ProblemEditorialTab from '../components/practice/ProblemEditorialTab';
 import { Katex, RenderMathText } from '../components/utils/KatexRenderer';
 import { useParams } from 'react-router';
 import Loading from '../components/utils/Loading';
 import { FaTag } from 'react-icons/fa6';
-import { addCode, updateCode } from '../store/slice/slice';
 import axiosInstance from '../components/helper/axiosInstance';
 import Comment from '../components/utils/Comment';
+import {
+  ChevronLeft,
+  ChevronRight,
+  List,
+  Bookmark,
+  Code2,
+  FlaskConical,
+  Terminal,
+  FileText,
+  Play,
+  CheckCircle2,
+} from 'lucide-react';
 
 function Practice() {
+  const router = useRouter();
   const [solved, setSolved] = useState(false);
   const [problemList, setProblemList] = useState([]);
   const [editorialData, setEditorialData] = useState([]);
+  const [adjacentIds, setAdjacentIds] = useState({ prev: null, next: null });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [testcases, setTestcases] = useState([]);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const slug = useParams();
   const id = slug?.['*'] || (Array.isArray(slug?.slug) ? slug.slug[0] : slug?.slug) || slug?.id;
-  const dispatch = useDispatch();
   const toast = useToast();
   const userId = useSelector(state => state.login.userId);
 
-  // Check if mobile view
-  const isMobile = useBreakpointValue({ base: true, md: false });
-  const [mobileTab, setMobileTab] = useState('problem');
+  // Use mobile/tablet tab layout below lg (1024px)
+  const isCompactLayout = useBreakpointValue({ base: true, lg: false });
+  const [mobileTab, setMobileTab] = useState('problem'); // 'problem' | 'code' | 'testcases' | 'results'
+  const compilerActionsRef = useRef(null);
+  const [isExecuting, setIsExecuting] = useState(false);
 
-  // Drag to resize state (only for desktop)
-  const [leftPanelWidth, setLeftPanelWidth] = useState(40);
+  // Drag to resize state (desktop only)
+  const [leftPanelWidth, setLeftPanelWidth] = useState(42);
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef(null);
 
-  const previousSolutions = [
-    {
-      mode: 'python',
-      code: 'def twoSum(self, nums: List[int], target: int) -> List[int]:\n    for i in range(len(nums)):\n        for j in range(i+1, len(nums)):\n            if nums[i] + nums[j] == target:\n                return [i, j]',
-      status: 'wrong'
-    },
-  ];
-
-  // Load saved width from localStorage (desktop only)
   useEffect(() => {
-    if (!isMobile) {
+    if (!isCompactLayout) {
       const savedWidth = localStorage.getItem('editor-panel-width');
       if (savedWidth) {
-        setLeftPanelWidth(parseFloat(savedWidth));
+        const parsed = parseFloat(savedWidth);
+        if (!Number.isNaN(parsed)) setLeftPanelWidth(Math.min(Math.max(parsed, 24), 75));
       }
     }
-  }, [isMobile]);
+  }, [isCompactLayout]);
 
-  // Load bookmark status from localStorage
   useEffect(() => {
     const bookmarks = JSON.parse(localStorage.getItem('bookmarkedProblems') || '{}');
     setIsBookmarked(!!bookmarks[id]);
   }, [id]);
 
-  // Toggle bookmark
   const toggleBookmark = () => {
     const bookmarks = JSON.parse(localStorage.getItem('bookmarkedProblems') || '{}');
     if (bookmarks[id]) {
       delete bookmarks[id];
-      toast({
-        title: 'Removed from bookmarks',
-        status: 'info',
-        duration: 2000,
-      });
+      toast({ title: 'Removed from bookmarks', status: 'info', duration: 2000 });
     } else {
       bookmarks[id] = true;
-      toast({
-        title: 'Added to bookmarks',
-        status: 'success',
-        duration: 2000,
-      });
+      toast({ title: 'Added to bookmarks', status: 'success', duration: 2000 });
     }
     localStorage.setItem('bookmarkedProblems', JSON.stringify(bookmarks));
     setIsBookmarked(!isBookmarked);
@@ -121,7 +115,6 @@ function Practice() {
         }
         setTestcases(problemRes?.data?.[0]?.problemExample || []);
       } catch (err) {
-        setError(err);
         toast({
           title: 'Error loading problem',
           description: err.message,
@@ -137,46 +130,56 @@ function Practice() {
     fetchProblemData();
   }, [id]);
 
+  // Fetch lightweight problem neighbor IDs for Prev/Next navigation
   useEffect(() => {
-    const isSolved = previousSolutions.some(s => s.status === 'Accepted');
-    setSolved(isSolved);
-    dispatch(isSolved ?
-      updateCode({ id: 1, code: previousSolutions[0].code, mode: previousSolutions[0].mode }) :
-      addCode({ id: 1, code: 'print(hello world!)', mode: 'python' })
-    );
-  }, [dispatch]);
+    const curProblem = problemList[0];
+    if (!curProblem?._id) return;
+    axiosInstance
+      .get('/api/problem?paginated=true&page=1&limit=100')
+      .then((res) => {
+        const list = res.data?.problems || [];
+        const idx = list.findIndex(
+          (p) => String(p._id) === String(curProblem._id) || String(p.quesId) === String(curProblem.quesId)
+        );
+        if (idx !== -1) {
+          setAdjacentIds({
+            prev: idx > 0 ? list[idx - 1]._id : null,
+            next: idx < list.length - 1 ? list[idx + 1]._id : null,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [problemList]);
 
-  // Drag handlers for resizing (desktop only)
   const handleMouseDown = (e) => {
-    if (isMobile) return;
+    if (isCompactLayout) return;
     e.preventDefault();
     setIsDragging(true);
   };
 
   const handleMouseMove = (e) => {
-    if (!isDragging || !containerRef.current || isMobile) return;
-
+    if (!isDragging || !containerRef.current || isCompactLayout) return;
     const containerRect = containerRef.current.getBoundingClientRect();
     const mouseX = e.clientX - containerRect.left;
     const percentage = (mouseX / containerRect.width) * 100;
-    const newWidth = Math.min(Math.max(percentage, 20), 80);
+    const newWidth = Math.min(Math.max(percentage, 24), 75);
     setLeftPanelWidth(newWidth);
   };
 
   const handleMouseUp = () => {
-    if (isMobile) return;
+    if (isCompactLayout) return;
     setIsDragging(false);
     localStorage.setItem('editor-panel-width', leftPanelWidth);
   };
 
   const handleDoubleClick = () => {
-    if (isMobile) return;
-    setLeftPanelWidth(40);
-    localStorage.setItem('editor-panel-width', 40);
+    if (isCompactLayout) return;
+    setLeftPanelWidth(42);
+    localStorage.setItem('editor-panel-width', 42);
   };
 
   useEffect(() => {
-    if (isDragging && !isMobile) {
+    if (isDragging && !isCompactLayout) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
       document.body.style.cursor = 'col-resize';
@@ -193,7 +196,7 @@ function Practice() {
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
-  }, [isDragging, isMobile]);
+  }, [isDragging, isCompactLayout]);
 
   const problem = problemList[0] || {};
   const sortedEditorial = editorialData;
@@ -232,138 +235,239 @@ function Practice() {
     return <Katex math={cleaned} block={false} />;
   };
 
+  const diffLower = String(problem.difficulty || '').toLowerCase();
+  const difficultyBadgeClass =
+    diffLower === 'easy'
+      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+      : diffLower === 'medium'
+        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+        : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30';
+
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen">
-        {/* Mobile Layout: Segmented Tabs Switcher + Responsive Panels */}
-        {isMobile ? (
-          <div className="flex flex-col w-full min-h-screen">
-            {/* Mobile Workspace Tabs Header */}
-            <div className="sticky top-0 z-20 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 p-2 shadow-xs">
-              <div className="flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setMobileTab('problem')}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg transition-all cursor-pointer ${
-                    mobileTab === 'problem'
-                      ? 'bg-white dark:bg-gray-700 text-amber-600 dark:text-amber-400 shadow-xs'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-                  }`}
-                >
-                  <TiDocumentText size={18} />
-                  <span>Problem</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileTab('code')}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg transition-all cursor-pointer ${
-                    mobileTab === 'code'
-                      ? 'bg-white dark:bg-gray-700 text-amber-600 dark:text-amber-400 shadow-xs'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-                  }`}
-                >
-                  <HiOutlineCode size={18} />
-                  <span>Code & Run</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile Workspace Content */}
-            {mobileTab === 'problem' ? (
-              <div className="w-full pb-20">
-                <ProblemDescriptionPanel
-                  problem={problem}
-                  solved={solved}
-                  sortedEditorial={sortedEditorial}
-                  renderMathJax={renderMathJax}
-                  renderInlineMathJax={renderInlineMathJax}
-                  quesId={problem.quesId}
-                  isBookmarked={isBookmarked}
-                  toggleBookmark={toggleBookmark}
-                />
-                {/* Floating Bottom Quick CTA Button on mobile */}
-                <div className="fixed bottom-4 right-4 left-4 z-20 sm:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setMobileTab('code')}
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-amber-500 hover:bg-amber-600 active:scale-98 text-white rounded-xl font-semibold shadow-lg shadow-amber-500/30 transition-all cursor-pointer"
-                  >
-                    <HiOutlineCode size={20} />
-                    <span>Open Code Editor & Run →</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="w-full">
-                <Compiler testcase={testcases} quesId={problem.quesId} starterCodes={problem.starterCodes} />
-              </div>
-            )}
-          </div>
-        ) : (
-          /* Desktop Layout: Horizontal Split with Resize Handle */
-          <div
-            ref={containerRef}
-            className='flex flex-row w-full h-screen overflow-hidden'
-            style={{ height: '100vh' }}
+    <div className="flex flex-col bg-slate-50 dark:bg-gray-950 text-slate-900 dark:text-gray-100 h-[calc(100dvh-76px)] min-h-[540px] overflow-hidden">
+      {/* Compact Workspace Sub-Header (LeetCode-style: Left Nav | Center Run & Submit | Right Status) */}
+      <div className="min-h-12 px-3 sm:px-4 py-1.5 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 flex items-center justify-between gap-2 shrink-0">
+        {/* Left: Problems + Prev/Next + Title */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <Link
+            href="/practice"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-gray-800 border border-slate-200 dark:border-gray-700 shrink-0"
+            title="All Problems"
           >
-            {/* Problem Description Panel */}
-            <div
-              className='relative border-r border-gray-200 dark:border-gray-700 h-full flex flex-col overflow-hidden no-scrollbar'
-              style={{
-                width: `${leftPanelWidth}%`,
-                minWidth: '20%',
-                maxWidth: '80%'
-              }}
-            >
-              <ProblemDescriptionPanel
-                problem={problem}
-                solved={solved}
-                sortedEditorial={sortedEditorial}
-                renderMathJax={renderMathJax}
-                renderInlineMathJax={renderInlineMathJax}
-                quesId={problem.quesId}
-                isBookmarked={isBookmarked}
-                toggleBookmark={toggleBookmark}
-              />
-            </div>
+            <List className="w-3.5 h-3.5 text-amber-500" />
+            <span className="hidden sm:inline">Problems</span>
+          </Link>
 
-            {/* Resizable Drag Handle */}
-            <div
-              className={`
-                relative w-1.5 
-                bg-gray-300 dark:bg-gray-600 
-                hover:bg-amber-500 dark:hover:bg-amber-500 
-                transition-all duration-150 
-                cursor-col-resize 
-                group
-                ${isDragging ? 'bg-amber-500 dark:bg-amber-500' : ''}
-              `}
-              onMouseDown={handleMouseDown}
-              onDoubleClick={handleDoubleClick}
+          <div className="flex items-center border border-slate-200 dark:border-gray-700 rounded-md overflow-hidden shrink-0">
+            <button
+              type="button"
+              disabled={!adjacentIds.prev}
+              onClick={() => adjacentIds.prev && router.push(`/problem/${adjacentIds.prev}`)}
+              className="p-1.5 text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              title="Previous problem"
             >
-              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                <div className="flex gap-1">
-                  <div className="w-1 h-6 bg-amber-500 dark:bg-amber-400 rounded-full"></div>
-                  <div className="w-1 h-6 bg-amber-500 dark:bg-amber-400 rounded-full"></div>
-                </div>
-              </div>
-              {isDragging && (
-                <div className="absolute inset-0 bg-amber-500 dark:bg-amber-500 opacity-20"></div>
-              )}
-            </div>
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <div className="w-px h-4 bg-slate-200 dark:bg-gray-700" />
+            <button
+              type="button"
+              disabled={!adjacentIds.next}
+              onClick={() => adjacentIds.next && router.push(`/problem/${adjacentIds.next}`)}
+              className="p-1.5 text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              title="Next problem"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-            {/* Compiler Panel */}
-            <div className='flex-1 min-w-0 h-full overflow-y-auto no-scrollbar'>
-              <Compiler testcase={testcases} quesId={problem.quesId} starterCodes={problem.starterCodes} />
+          <h1 className="hidden md:block text-xs sm:text-sm font-bold truncate text-slate-900 dark:text-white">
+            {problem.quesId ? `${problem.quesId}. ` : ''}{problem.quesName}
+          </h1>
+
+          {problem.difficulty && (
+            <span className={`hidden xl:inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize border shrink-0 ${difficultyBadgeClass}`}>
+              {problem.difficulty}
+            </span>
+          )}
+        </div>
+
+        {/* Center: Run & Submit (LeetCode New UI style) */}
+        <div className="flex items-center justify-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            disabled={isExecuting}
+            onClick={() => compilerActionsRef.current?.run?.()}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+              isExecuting
+                ? 'bg-slate-100 dark:bg-gray-800 text-slate-400 border-transparent cursor-not-allowed'
+                : 'bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-800 dark:text-gray-100 border-slate-200 dark:border-gray-700'
+            }`}
+          >
+            <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current" />
+            <span>{isExecuting ? 'Running...' : 'Run'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isExecuting}
+            onClick={() => compilerActionsRef.current?.submit?.()}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              isExecuting
+                ? 'bg-amber-500/60 text-white cursor-not-allowed'
+                : 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{isExecuting ? 'Submitting...' : 'Submit'}</span>
+          </button>
+        </div>
+
+        {/* Right: Solved + Bookmark */}
+        <div className="flex items-center justify-end gap-2 flex-1 min-w-0">
+          {solved && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+              <FiCheckCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Solved</span>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={toggleBookmark}
+            className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
+              isBookmarked
+                ? 'bg-amber-500/15 border-amber-400/50 text-amber-600 dark:text-amber-400'
+                : 'border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-800'
+            }`}
+            aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
+            title={isBookmarked ? 'Bookmarked' : 'Bookmark problem'}
+          >
+            <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile & Tablet Layout (< 1024px): Dedicated 4-Tab Experience */}
+      {isCompactLayout ? (
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="px-2 py-1.5 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 shrink-0">
+            <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 dark:bg-gray-950 rounded-lg">
+              {[
+                { id: 'problem', label: 'Description', Icon: FileText },
+                { id: 'code', label: 'Code', Icon: Code2 },
+                { id: 'testcases', label: 'Test Cases', Icon: FlaskConical },
+                { id: 'results', label: 'Results', Icon: Terminal },
+              ].map(({ id: tabId, label, Icon }) => {
+                const active = mobileTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => setMobileTab(tabId)}
+                    className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-gray-800 text-amber-600 dark:text-amber-400 shadow-2xs'
+                        : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Keep both mounted so code & editor state persist across tab switches */}
+          <div className={`flex-1 min-h-0 overflow-hidden ${mobileTab === 'problem' ? 'flex flex-col' : 'hidden'}`}>
+            <ProblemDescriptionPanel
+              problem={problem}
+              solved={solved}
+              sortedEditorial={sortedEditorial}
+              renderMathJax={renderMathJax}
+              renderInlineMathJax={renderInlineMathJax}
+              quesId={problem.quesId}
+              isBookmarked={isBookmarked}
+              toggleBookmark={toggleBookmark}
+              difficultyBadgeClass={difficultyBadgeClass}
+            />
+          </div>
+
+          <div className={`flex-1 min-h-0 overflow-hidden ${mobileTab !== 'problem' ? 'flex flex-col' : 'hidden'}`}>
+            <Compiler
+              testcase={testcases}
+              quesId={problem.quesId}
+              starterCodes={problem.starterCodes}
+              mobileSection={mobileTab === 'problem' ? 'code' : mobileTab}
+              onMobileRun={() => setMobileTab('results')}
+              actionsRef={compilerActionsRef}
+              onLoadingChange={setIsExecuting}
+            />
+          </div>
+        </div>
+      ) : (
+        /* Desktop Layout (>= 1024px): Resizable Split Workspace */
+        <div
+          ref={containerRef}
+          className="flex-1 flex flex-row w-full min-h-0 overflow-hidden p-2 gap-1.5 bg-slate-100 dark:bg-gray-950"
+        >
+          {/* Left Panel: Problem Description */}
+          <div
+            className="h-full flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900"
+            style={{
+              width: `${leftPanelWidth}%`,
+              minWidth: '24%',
+              maxWidth: '75%',
+            }}
+          >
+            <ProblemDescriptionPanel
+              problem={problem}
+              solved={solved}
+              sortedEditorial={sortedEditorial}
+              renderMathJax={renderMathJax}
+              renderInlineMathJax={renderInlineMathJax}
+              quesId={problem.quesId}
+              isBookmarked={isBookmarked}
+              toggleBookmark={toggleBookmark}
+              difficultyBadgeClass={difficultyBadgeClass}
+            />
+          </div>
+
+          {/* Resizable Drag Handle */}
+          <div
+            className={`w-1.5 rounded-full cursor-col-resize transition-colors flex items-center justify-center group ${
+              isDragging
+                ? 'bg-amber-500'
+                : 'bg-transparent hover:bg-amber-500/70'
+            }`}
+            onMouseDown={handleMouseDown}
+            onDoubleClick={handleDoubleClick}
+            title="Drag to resize · Double-click to reset"
+          >
+            <div className="w-0.5 h-8 rounded-full bg-slate-300 dark:bg-gray-700 group-hover:bg-white" />
+          </div>
+
+          {/* Right Panel: Code Editor & Console */}
+          <div className="flex-1 min-w-0 h-full overflow-hidden rounded-xl border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+            <Compiler
+              testcase={testcases}
+              quesId={problem.quesId}
+              starterCodes={problem.starterCodes}
+              actionsRef={compilerActionsRef}
+              onLoadingChange={setIsExecuting}
+            />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
-// Separate component for Problem Description panel - Dark mode fully optimized
-function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJax, renderInlineMathJax, quesId, isBookmarked, toggleBookmark }) {
-  // Refs for scrolling
+function ProblemDescriptionPanel({
+  problem,
+  sortedEditorial,
+  renderMathJax,
+  quesId,
+  difficultyBadgeClass,
+}) {
   const hintsRef = useRef(null);
   const topicsRef = useRef(null);
 
@@ -377,12 +481,12 @@ function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJ
 
   return (
     <Tabs variant='unstyled' isLazy className="h-full flex flex-col overflow-hidden">
-      <TabList className='sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 overflow-x-auto no-scrollbar flex-shrink-0'>
+      <TabList className='sticky top-0 z-10 bg-slate-50 dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 overflow-x-auto no-scrollbar flex-shrink-0 px-2'>
         {[
-          { icon: <TiDocumentText size={20} />, label: 'Description' },
-          { icon: <MdOndemandVideo size={20} />, label: 'Editorial' },
-          { icon: <RxCountdownTimer size={20} />, label: 'Submissions' },
-          { icon: <TfiCommentAlt size={20} />, label: 'Comments' }
+          { icon: <TiDocumentText size={17} />, label: 'Description' },
+          { icon: <MdOndemandVideo size={17} />, label: 'Editorial' },
+          { icon: <RxCountdownTimer size={17} />, label: 'Submissions' },
+          { icon: <TfiCommentAlt size={15} />, label: 'Comments' }
         ].map((tab, index) => (
           <Tab
             key={index}
@@ -391,97 +495,73 @@ function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJ
               borderBottom: '2px solid',
               borderColor: 'amber.500'
             }}
-            className='flex items-center gap-2 py-3.5 px-4 md:px-5 text-gray-600 dark:text-gray-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors text-sm md:text-base font-medium flex-shrink-0 cursor-pointer'
+            className='flex items-center gap-1.5 py-2.5 px-3 text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors text-xs sm:text-sm font-semibold flex-shrink-0 cursor-pointer'
           >
             {tab.icon}
-            <span className="hidden sm:inline">{tab.label}</span>
+            <span>{tab.label}</span>
           </Tab>
         ))}
       </TabList>
 
-      <TabPanels className='flex-1 overflow-y-auto no-scrollbar p-4 md:p-6 space-y-6 bg-white dark:bg-gray-900'>
+      <TabPanels className='flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white dark:bg-gray-950'>
         {/* Description Tab */}
-        <TabPanel className='p-0 space-y-6'>
-          <div className='flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4'>
-            <h1 className='text-xl md:text-2xl font-bold flex items-center gap-2 text-gray-900 dark:text-gray-100'>
-              <button onClick={() => window.history.back()} className='cursor-pointer'>
-                <IoIosArrowRoundBack size={35} className='text-gray-700 dark:text-gray-300' />
-              </button>
-              {problem.quesId}.&nbsp;{problem.quesName}
-            </h1>
-            <div className='flex items-center gap-3'>
-              {solved && (
-                <span className='flex items-center gap-2 text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-900/30 px-3 py-1 rounded-full text-sm'>
-                  <FiCheckCircle size={18} />
-                  Solved
+        <TabPanel className='p-0 space-y-5'>
+          <div className="space-y-3">
+            <h2 className='text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug'>
+              {problem.quesId}. {problem.quesName}
+            </h2>
+
+            <div className='flex flex-wrap items-center gap-2'>
+              {problem.difficulty && (
+                <span className={`px-2.5 py-0.5 rounded-md text-xs font-semibold capitalize border ${difficultyBadgeClass}`}>
+                  {problem.difficulty}
                 </span>
               )}
-              {/* Bookmark Button */}
-              <button
-                onClick={toggleBookmark}
-                className='p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
-                aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
-              >
-                <svg
-                  className={`w-5 h-5 ${isBookmarked ? 'text-amber-500 dark:text-amber-400 fill-current' : 'text-gray-400 dark:text-gray-500 fill-none'}`}
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
+              {problem.hints?.length > 0 && (
+                <button
+                  type="button"
+                  onClick={scrollToHints}
+                  className='inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors text-slate-700 dark:text-slate-300'
                 >
-                  <path d="M5 3h14a2 2 0 0 1 2 2v16l-7-4-7 4V5a2 2 0 0 1 2-2z" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
+                  <HiOutlineLightBulb size={14} className='text-amber-500' />
+                  Hints
+                </button>
+              )}
+              {problem.tags?.length > 0 && (
+                <button
+                  type="button"
+                  onClick={scrollToTopics}
+                  className='inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors text-slate-700 dark:text-slate-300'
+                >
+                  <FaTag size={12} className='text-amber-500' />
+                  Topics
+                </button>
+              )}
             </div>
           </div>
 
-          <div className='flex flex-wrap gap-2'>
-            <span className={`px-4 py-1 rounded-full text-sm font-medium ${
-              problem.difficulty === 'easy'
-                ? 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200'
-                : problem.difficulty === 'medium'
-                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200'
-                : 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200'
-            }`}>
-              {problem.difficulty}
-            </span>
-            <button
-              onClick={scrollToHints}
-              className='flex items-center gap-2 cursor-pointer px-4 py-1 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300'
-            >
-              <HiOutlineLightBulb size={16} className='text-amber-600 dark:text-amber-400' />
-              Hints
-            </button>
-            <button
-              onClick={scrollToTopics}
-              className='flex items-center gap-2 px-4 py-1 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300'
-            >
-              <FaTag size={16} className='text-amber-600 dark:text-amber-400' />
-              Topics
-            </button>
-          </div>
-
-          {/* Problem description content - dark mode text contrast fixed */}
-          <div className='prose prose-gray dark:prose-invert max-w-none break-words text-gray-800 dark:text-gray-200 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:overflow-x-visible [&_code]:break-words'>
+          {/* Problem Statement */}
+          <div className='prose prose-sm sm:prose-base prose-slate dark:prose-invert max-w-none break-words text-slate-800 dark:text-slate-200 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:overflow-x-visible [&_pre]:bg-slate-50 [&_pre]:dark:bg-gray-900 [&_pre]:border [&_pre]:border-slate-200 [&_pre]:dark:border-gray-800 [&_pre]:rounded-lg [&_pre]:p-3.5 [&_pre]:text-xs [&_pre]:sm:text-sm [&_code]:break-words [&_code]:font-mono'>
             {renderMathJax(problem.quesDesc)}
           </div>
 
-          {/* Render structured examples only if quesDesc does not already embed them */}
+          {/* Structured Examples Fallback */}
           {(!/Example\s*1:?/i.test(problem.quesDesc || '')) && problem.problemExample?.map((exmp, i) => (
-            <div key={i} className='bg-gray-50 dark:bg-gray-800/90 p-4 rounded-lg border border-gray-200 dark:border-gray-700 break-words'>
-              <h3 className='text-lg font-medium mb-2 text-gray-800 dark:text-gray-200'>Example {i + 1}</h3>
-              <div className='space-y-2 text-gray-700 dark:text-gray-300'>
-                <p><span className='font-semibold'>Input:</span> <code className="break-words whitespace-pre-wrap bg-gray-100 dark:bg-gray-900 px-1 rounded">{exmp.input}</code></p>
-                <p><span className='font-semibold'>Output:</span> <code className="break-words whitespace-pre-wrap bg-gray-100 dark:bg-gray-900 px-1 rounded">{exmp.output}</code></p>
-                {exmp.explaination && <p className="break-words"><span className='font-semibold'>Explanation:</span> {exmp.explaination}</p>}
+            <div key={i} className='bg-slate-50 dark:bg-gray-900 p-4 rounded-lg border border-slate-200 dark:border-gray-800 break-words space-y-2'>
+              <h3 className='text-sm font-bold text-slate-900 dark:text-white'>Example {i + 1}</h3>
+              <div className='space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300'>
+                <p><span className='font-semibold text-slate-900 dark:text-white'>Input:</span> <code className="break-words whitespace-pre-wrap font-mono bg-white dark:bg-gray-950 px-1.5 py-0.5 rounded border border-slate-200 dark:border-gray-800">{exmp.input}</code></p>
+                <p><span className='font-semibold text-slate-900 dark:text-white'>Output:</span> <code className="break-words whitespace-pre-wrap font-mono bg-white dark:bg-gray-950 px-1.5 py-0.5 rounded border border-slate-200 dark:border-gray-800">{exmp.output}</code></p>
+                {exmp.explaination && <p className="break-words"><span className='font-semibold text-slate-900 dark:text-white'>Explanation:</span> {exmp.explaination}</p>}
               </div>
             </div>
           ))}
 
-          {/* Render structured constraints only if quesDesc does not already embed them */}
+          {/* Constraints */}
           {(!/Constraints:?/i.test(problem.quesDesc || '')) && problem.constraints?.length > 0 && (
-            <div>
-              <h3 className='text-lg font-medium mb-2 text-gray-800 dark:text-gray-200'>Constraints</h3>
-              <ul className='list-disc pl-5 space-y-1 text-gray-700 dark:text-gray-300'>
+            <div className="pt-2">
+              <h3 className='text-sm font-bold mb-2 text-slate-900 dark:text-white'>Constraints</h3>
+              <ul className='list-disc pl-5 space-y-1 text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-mono'>
                 {problem.constraints.map((c, i) => (
                   <li className='break-words' key={i}>{c}</li>
                 ))}
@@ -489,12 +569,13 @@ function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJ
             </div>
           )}
 
+          {/* Topics */}
           {problem.tags?.length > 0 && (
-            <div ref={topicsRef}>
-              <h3 className='text-lg font-medium mb-2 text-gray-800 dark:text-gray-200'>Topics</h3>
-              <div className='flex flex-wrap gap-2'>
+            <div ref={topicsRef} className="pt-2 border-t border-slate-200 dark:border-gray-800">
+              <h3 className='text-xs font-bold uppercase tracking-wider mb-2.5 text-slate-500 dark:text-slate-400'>Topics</h3>
+              <div className='flex flex-wrap gap-1.5'>
                 {problem.tags.map((tag, i) => (
-                  <span key={i} className='px-3 py-1 text-xs rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'>
+                  <span key={i} className='px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-800'>
                     {tag}
                   </span>
                 ))}
@@ -502,20 +583,21 @@ function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJ
             </div>
           )}
 
+          {/* Hints */}
           {problem.hints?.length > 0 && (
-            <div ref={hintsRef}>
-              <h3 className='text-lg font-medium mb-2 text-gray-800 dark:text-gray-200' id='hint'>Hints</h3>
+            <div ref={hintsRef} className="pt-2 border-t border-slate-200 dark:border-gray-800">
+              <h3 className='text-xs font-bold uppercase tracking-wider mb-2.5 text-slate-500 dark:text-slate-400' id='hint'>Hints</h3>
               <Accordion allowToggle>
                 {problem.hints.map((hint, i) => (
                   <AccordionItem key={i} border='none' className='mb-2'>
-                    <AccordionButton className='flex justify-between items-center p-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg'>
+                    <AccordionButton className='flex justify-between items-center p-3 bg-slate-50 hover:bg-slate-100 dark:bg-gray-900 dark:hover:bg-gray-800 rounded-lg border border-slate-200 dark:border-gray-800 text-xs sm:text-sm font-medium'>
                       <div className='flex items-center gap-2'>
-                        <RiLightbulbLine size={18} className='text-amber-600 dark:text-amber-400' />
-                        <span className='text-gray-800 dark:text-gray-200'>Hint {i + 1}</span>
+                        <RiLightbulbLine size={16} className='text-amber-500' />
+                        <span className='text-slate-800 dark:text-slate-200'>Hint {i + 1}</span>
                       </div>
-                      <AccordionIcon className='text-gray-600 dark:text-gray-400' />
+                      <AccordionIcon className='text-slate-500 dark:text-slate-400' />
                     </AccordionButton>
-                    <AccordionPanel pb={4} className='bg-gray-50 dark:bg-gray-800/60 rounded-b-lg mt-1 p-4 text-gray-700 dark:text-gray-300'>
+                    <AccordionPanel pb={4} className='bg-slate-50/70 dark:bg-gray-900/60 rounded-b-lg mt-1 p-3.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-gray-800'>
                       {renderMathJax(hint)}
                     </AccordionPanel>
                   </AccordionItem>
@@ -527,17 +609,12 @@ function ProblemDescriptionPanel({ problem, solved, sortedEditorial, renderMathJ
 
         {/* Editorial Tab */}
         <TabPanel className='p-0'>
-          <ProblemEditorialTab
-            problem={problem}
-            sortedEditorial={sortedEditorial}
-            renderMathJax={renderMathJax}
-            renderInlineMathJax={renderInlineMathJax}
-          />
+          <ProblemEditorialTab sortedEditorial={sortedEditorial} />
         </TabPanel>
 
         {/* Submissions Tab */}
         <TabPanel className='p-0'>
-          <Submission quesId={problem.quesId} />
+          <Submission quesId={quesId} />
         </TabPanel>
 
         {/* Comments Tab */}
